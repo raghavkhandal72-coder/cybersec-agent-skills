@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.sarif
+cbom.json
+mcp.lock
+.DS_Store
+.venv/

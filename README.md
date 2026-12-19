@@ -1,2 +1,234 @@
+<div align="center">
+
+<img src="assets/logo.svg" width="96" alt="cybersec-agent-skills logo">
+
 # cybersec-agent-skills
-Security agent skills with executable scripts: PQC migration, MCP security, bug bounty, FinOps, memory safety, CI supply-chain hardening
+
+**Security skills for AI coding agents that run real code — not just prompt text.**
+
+[![CI](https://github.com/raghavkhandal72-coder/cybersec-agent-skills/actions/workflows/ci.yml/badge.svg)](https://github.com/raghavkhandal72-coder/cybersec-agent-skills/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
+[![SARIF 2.1.0](https://img.shields.io/badge/output-SARIF%202.1.0-orange.svg)](https://sarifweb.azurewebsites.net/)
+[![CycloneDX 1.6 CBOM](https://img.shields.io/badge/output-CycloneDX%201.6%20CBOM-orange.svg)](https://cyclonedx.org/)
+
+*39/39 eval cases passing · 14 unit tests · zero dependencies (Python stdlib only)*
+
+</div>
+
+---
+
+## Why
+
+Ask a coding agent to "audit this repo for weak crypto" and it will grep a
+few keywords, hallucinate a line number or two, and produce a confident
+Markdown report nobody can verify. Prompt-only skill packs make this worse:
+fifty pages of instructions, zero evidence.
+
+This pack flips the division of labour. Each skill pairs a `SKILL.md`
+workflow with a **deterministic, stdlib-only Python scanner the agent
+actually executes**. Findings come with `file:line` evidence; the model's
+job is interpretation and fixes, not guessing. And the outputs speak the
+languages enterprise tooling already reads: **SARIF 2.1.0** (GitHub Security
+/ Code Scanning tab) from every scanner, and a **CycloneDX 1.6 CBOM**
+(Cryptography Bill of Materials) from the PQC scanner.
+
+## The six skills
+
+| Skill | What it does | Script |
+| --- | --- | --- |
+| [`pqc-migration`](skills/pqc-migration/SKILL.md) | Find quantum-vulnerable/weak crypto (RSA, ECDSA, X25519-only, SHA-1…), generate a CBOM, plan ML-KEM/ML-DSA migration | `scan_crypto.py` (JSON / SARIF / CBOM) |
+| [`mcp-security`](skills/mcp-security/SKILL.md) | Audit MCP servers for tool poisoning, rug-pulls, SSRF, shell exec; pin tool hashes in `mcp.lock` | `scan_mcp.py`, `hash_tools.py` |
+| [`bug-bounty`](skills/bug-bounty/SKILL.md) | HackerOne/Bugcrowd-ready reports, CVSS scoring, Nuclei template guidance | `cvss.py` |
+| [`finops-killer`](skills/finops-killer/SKILL.md) | Cloud + LLM cost-leak audit for Terraform/Docker/code | `scan_finops.py` |
+| [`memory-safety-audit`](skills/memory-safety-audit/SKILL.md) | C/C++ dangerous functions & use-after-free shapes; Rust `unsafe` surface | `scan_memory_safety.py` |
+| [`ci-supply-chain-hardening`](skills/ci-supply-chain-hardening/SKILL.md) | GitHub Actions: SHA pinning, least-privilege permissions, script injection | `audit_workflows.py` |
+
+Every skill is self-contained: copy one folder and it works. Scripts need
+only Python 3.10+ standard library — no pip installs, ever.
+
+## ⚡ 30-second quickstart
+
+```sh
+git clone https://github.com/raghavkhandal72-coder/cybersec-agent-skills
+cd cybersec-agent-skills
+
+# Install skills into your agent (Claude Code shown; Codex/Cursor similar)
+cp -r skills/pqc-migration skills/mcp-security .claude/skills/
+
+# …or skip the agent and run a scanner directly:
+python3 skills/pqc-migration/scripts/scan_crypto.py /path/to/repo --format cbom -o cbom.json
+python3 skills/ci-supply-chain-hardening/scripts/audit_workflows.py . --format sarif -o ci.sarif
+```
+
+**Other install options:** download the versioned skills tarball +
+`SHA256SUMS` from [GitHub Releases](https://github.com/raghavkhandal72-coder/cybersec-agent-skills/releases)
+(built by the release workflow on `v*` tags), or vendor a single
+`skills/<name>/` directory into your project — each is self-contained.
+Tooling can discover all six skills via [`skills.json`](skills.json).
+
+Then ask your agent *"run a PQC audit on this repo and generate a CBOM"* or
+*"audit this MCP server before I install it"* — the skill descriptions are
+written to trigger on exactly those requests.
+
+## 👀 Real demo output
+
+Scanning the bundled intentionally-vulnerable sample
+(`evals/vulnerable/weak-rsa`, the same app in Python/JS/Go/Rust):
+
+```console
+$ python3 skills/pqc-migration/scripts/scan_crypto.py evals/vulnerable/weak-rsa
+{
+  "tool": "scan_crypto",
+  "root": "evals/vulnerable/weak-rsa",
+  "summary": { "quantum-vulnerable": 11, "weak": 5, "ok": 0 },
+  "findings": [
+    {
+      "file": "app.js",
+      "line": 4,
+      "algorithm": "RSA",
+      "classification": "quantum-vulnerable",
+      "severity": "high",
+      "primitive": "public-key-encryption",
+      "guidance": "Broken by Shor's algorithm. Migrate key exchange to hybrid X25519+ML-KEM and signatures to ML-DSA (or SLH-DSA).",
+      "evidence": "const { publicKey, privateKey } = crypto.generateKeyPairSync(\"rsa\", {"
+    },
+    {
+      "file": "app.js",
+      "line": 9,
+      "algorithm": "SHA-1",
+      "classification": "weak",
+      "severity": "medium",
+      "primitive": "hash",
+      "guidance": "Collision-broken. Use SHA-256 or stronger (SHA-384/SHA-512/SHA-3).",
+      "evidence": "return crypto.createHash(\"sha1\").update(data).digest(\"hex\");"
+    }
+    …
+  ]
+}
+```
+
+Same scan, `--format sarif` for GitHub Code Scanning or `--format cbom`
+for a CycloneDX cryptography inventory.
+
+## How it works
+
+```mermaid
+flowchart LR
+    U["You: 'audit this repo'"] --> A["Coding agent<br/>(Claude Code / Codex / Cursor)"]
+    A -->|"skill triggers"| S["SKILL.md workflow"]
+    S -->|"agent executes"| P["Python scanner<br/>(stdlib only)"]
+    P --> F["Findings with<br/>file:line evidence"]
+    F --> A
+    A --> R["Interpretation,<br/>fix PR, report"]
+    P -.->|"SARIF 2.1.0"| G["GitHub Security tab"]
+    P -.->|"CycloneDX CBOM"| C["Crypto inventory"]
+```
+
+The scanner is the source of truth; the model never invents a finding.
+
+## Proof, not promises
+
+`evals/` ships intentionally vulnerable samples (weak-RSA app in four
+languages, a tool-poisoned MCP server, an unpinned GitHub Action, wasteful
+Terraform/LLM code, unsafe C/Rust) plus clean control samples.
+`python3 evals/run_evals.py` runs every script against them and asserts the
+expected detections. Latest measured run:
+
+| Eval group | Cases | Result |
+| --- | --- | --- |
+| pqc-migration (RSA×4 languages, ECDSA, X25519, SHA-1, MD5, CBOM, SARIF) | 10 | 10/10 pass |
+| mcp-security (poisoning, shell, SSRF, secrets, lock/verify/rug-pull) | 7 | 7/7 pass |
+| ci-supply-chain (unpinned, write-all, injection, curl\|bash) | 4 | 4/4 pass |
+| finops-killer (NAT, gp2, instance, provisioned, LLM model, max_tokens) | 6 | 6/6 pass |
+| memory-safety (gets, strcpy, format string, UAF, unsafe, transmute) | 6 | 6/6 pass |
+| bug-bounty CVSS (v3.1 = 9.8, v3.1 = 10.0, v4.0 labelled approx.) | 3 | 3/3 pass |
+| Clean controls (false positives) | 3 | 3/3 pass, 0 false positives |
+| **Total** | **39** | **39/39 pass** |
+
+Unit tests: `python3 -m unittest discover -s tests` — **14 tests, all
+passing**, in CI across Linux/macOS/Windows × Python 3.10/3.12. These
+numbers measure detection on the bundled samples only — see limitations.
+
+## How is this different?
+
+| | Prompt-only skill packs | This repo |
+| --- | --- | --- |
+| Findings | Model's best guess | Scanner output with `file:line` evidence |
+| Reproducibility | Varies per run/model | Deterministic scripts, same input → same output |
+| Machine-readable output | Markdown prose | SARIF 2.1.0 + CycloneDX 1.6 CBOM |
+| Proof it works | README claims | `evals/` you can run: 39/39, 0 false positives on clean controls |
+| Dependencies | Varies | Python 3.10+ stdlib only |
+
+## Honest limitations
+
+- Scanners are **lexical heuristics**, not AST/dataflow analysis. They will
+  miss things dataflow catches and can flag comments/test code. Findings
+  are review leads with evidence, not proof.
+- **CVSS v4.0** scores from `cvss.py` are a labelled approximation (metrics
+  mapped onto the exact v3.1 formula). Verify with the
+  [FIRST calculator](https://www.first.org/cvss/calculator/4.0) before
+  submitting a report. v3.1 scores are exact.
+- FinOps severities are qualitative; confirm savings against your bill.
+- For AST-level crypto scanning, pair this with
+  [pqc-ast](https://github.com/raghavkhandal72-coder/pqc-ast) (below).
+
+## FAQ
+
+**Do I need an AI agent to use this?** No. Every script runs standalone
+from the CLI and in CI. The skills just teach an agent when and how to run
+them and how to act on the output.
+
+**Which agents are supported?** Anything that reads Agent Skills
+(`SKILL.md`) folders — Claude Code, Codex, Cursor, and similar. The scripts
+themselves are agent-agnostic.
+
+**Can I copy just one skill?** Yes — each folder under `skills/` is
+self-contained, references and scripts included.
+
+**Is the bug-bounty skill safe to use?** Only on systems you own or are
+explicitly authorized to test under a program's scope and rules. The eval
+samples under `evals/vulnerable/` are intentionally insecure teaching
+artifacts — never deploy them or connect a real agent to the tool-poisoned
+MCP sample.
+
+## Roadmap
+
+- [ ] Exact CVSS 4.0 scoring (replace the labelled approximation)
+- [ ] More eval samples per skill, including trickier clean controls
+- [x] `hash_tools.py` hash parity with `mcp-lock` (canonical SHA-256, verified on the same payload)
+- [ ] Additional skills driven by issues — tell us what audit you repeat
+
+## Part of an ecosystem
+
+| Repo | What it does |
+| --- | --- |
+| [mcp-keepalive](https://github.com/raghavkhandal72-coder/mcp-keepalive) | MCP proxy that survives server crashes: restart + session rehydration + request replay |
+| **cybersec-agent-skills** (this repo) | Security audit skills with executable scanners, SARIF + CBOM output |
+| [pqc-ast](https://github.com/raghavkhandal72-coder/pqc-ast) | Tree-sitter source scanner for quantum-vulnerable crypto (Rust/Python/JS/Go) |
+| [agent-security-suite](https://github.com/raghavkhandal72-coder/agent-security-suite) | `mcp-lock`, `pii-shield`, `env-ghost`, `slop-guard` — local guardrails for AI agents |
+
+## Docs & examples
+
+- [Examples](examples/README.md) — every skill run against the vulnerable
+  samples, real output included
+- [Architecture](docs/ARCHITECTURE.md) — design, threat model, tradeoffs
+- [Changelog](CHANGELOG.md) · [Security policy](SECURITY.md)
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Short version: new detection rule ⇒
+new vulnerable eval sample + assertion + clean-control check; scripts stay
+stdlib-only; eval table gets updated with real numbers only.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
+
+---
+
+<div align="center">
+
+*If this saved you an audit, a ⭐ helps other developers find it.*
+
+</div>

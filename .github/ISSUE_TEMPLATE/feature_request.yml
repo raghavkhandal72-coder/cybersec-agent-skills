@@ -1,0 +1,32 @@
+name: Feature request
+description: A new detection rule, skill, or output format
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What audit do you repeat that this pack doesn't cover (or covers badly)?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: New rule/skill/format you'd like. Note the constraint — scripts must stay Python-stdlib-only and each skill self-contained.
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: Example input
+      description: A vulnerable snippet it should catch, and ideally a clean snippet it must not flag. These become eval samples.
+      render: text
+  - type: dropdown
+    id: contribution
+    attributes:
+      label: Are you willing to contribute it?
+      options:
+        - Yes, I'll open a PR
+        - I can help with samples/testing
+        - Just requesting

@@ -1,0 +1,47 @@
+name: Bug report
+description: A scanner missed something, flagged clean code, or crashed
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: skill
+    attributes:
+      label: Skill / script
+      options:
+        - pqc-migration (scan_crypto.py)
+        - mcp-security (scan_mcp.py / hash_tools.py)
+        - bug-bounty (cvss.py)
+        - finops-killer (scan_finops.py)
+        - memory-safety-audit (scan_memory_safety.py)
+        - ci-supply-chain-hardening (audit_workflows.py)
+        - evals / tests / docs
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: Minimal sample
+      description: Smallest input that reproduces it. For a missed detection, the exact line(s) that should have been flagged; for a false positive, the clean line that was flagged. Redact real secrets.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual output
+      description: Command you ran and what it printed (trimmed is fine).
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS and Python version (python3 --version)
+    validations:
+      required: true

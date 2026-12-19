@@ -1,0 +1,15 @@
+# Clean control workflow: pinned action, least-privilege permissions,
+# untrusted input passed via env, not interpolated into the shell.
+name: CI
+on: [push]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Greet
+        env:
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+        run: echo "Title: $ISSUE_TITLE"

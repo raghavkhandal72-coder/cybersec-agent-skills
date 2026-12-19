@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "cybersec-agent-skills"
+abstract: "Six security skills for AI coding agents, each pairing a SKILL.md workflow with a deterministic, stdlib-only Python scanner emitting SARIF 2.1.0 / CycloneDX 1.6 CBOM evidence."
+type: software
+authors:
+  - family-names: KHANDAL
+    given-names: RAGHAV
+    alias: raghavkhandal72-coder
+repository-code: "https://github.com/raghavkhandal72-coder/cybersec-agent-skills"
+url: "https://github.com/raghavkhandal72-coder/cybersec-agent-skills"
+license: MIT
+version: 0.1.0
+keywords:
+  - agent-skills
+  - cybersecurity
+  - post-quantum-cryptography
+  - mcp-security
+  - sarif
+  - cbom

@@ -1,0 +1,28 @@
+# Changelog
+
+All notable changes to this project are documented here. The format is based
+on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
+adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+- Project logo, architecture documentation, worked examples, release /
+  CodeQL / OpenSSF Scorecard workflows, `CITATION.cff`, `CODEOWNERS`.
+
+## [0.1.0] - 2026-12-19
+
+### Added
+- Six skills, each `SKILL.md` + references + standalone stdlib-only scripts:
+  `pqc-migration` (crypto inventory, SARIF 2.1.0, CycloneDX 1.6 CBOM),
+  `mcp-security` (tool-poisoning scan, `mcp.lock` hash pinning),
+  `bug-bounty` (CVSS 3.1 exact scoring, report skeleton),
+  `finops-killer` (cloud/LLM cost-leak scan),
+  `memory-safety-audit` (dangerous libc + Rust `unsafe` heuristics),
+  `ci-supply-chain-hardening` (GitHub Actions audit).
+- `evals/` vulnerable samples + clean controls; 39/39 eval cases and
+  14 unit tests passing, 0 false positives on clean controls.
+- CI on Linux/macOS/Windows x Python 3.10/3.12, actions SHA-pinned.
+
+[Unreleased]: https://github.com/raghavkhandal72-coder/cybersec-agent-skills/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/raghavkhandal72-coder/cybersec-agent-skills/releases/tag/v0.1.0

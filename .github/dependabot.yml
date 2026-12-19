@@ -1,0 +1,9 @@
+version: 2
+updates:
+  # No Python dependencies by design (stdlib only) — only CI actions to keep fresh.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    commit-message:
+      prefix: "ci"
