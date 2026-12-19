@@ -1,0 +1,16 @@
+# Intentionally vulnerable workflow for ci-supply-chain-hardening evals.
+name: CI
+on:
+  issues:
+    types: [opened]
+permissions: write-all
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: some-third-party/action@main
+      - name: Greet
+        run: echo "New issue: ${{ github.event.issue.title }}"
+      - name: Install tool
+        run: curl -sSL https://example.com/install.sh | bash
