@@ -12,7 +12,7 @@
 [![SARIF 2.1.0](https://img.shields.io/badge/output-SARIF%202.1.0-orange.svg)](https://sarifweb.azurewebsites.net/)
 [![CycloneDX 1.6 CBOM](https://img.shields.io/badge/output-CycloneDX%201.6%20CBOM-orange.svg)](https://cyclonedx.org/)
 
-*67/67 eval cases passing · 27 unit tests · zero dependencies (Python stdlib only)*
+*85/85 eval cases passing · 38 unit tests · zero dependencies (Python stdlib only)*
 
 </div>
 
@@ -40,7 +40,7 @@ languages enterprise tooling already reads: **SARIF 2.1.0** (GitHub Security
 / Code Scanning tab) from every scanner, and a **CycloneDX 1.6 CBOM**
 (Cryptography Bill of Materials) from the PQC scanner.
 
-## The eight skills
+## The ten skills
 
 | Skill | What it does | Script |
 | --- | --- | --- |
@@ -52,6 +52,8 @@ languages enterprise tooling already reads: **SARIF 2.1.0** (GitHub Security
 | [`ci-supply-chain-hardening`](skills/ci-supply-chain-hardening/SKILL.md) | GitHub Actions: SHA pinning, least-privilege permissions, script injection | `audit_workflows.py` |
 | [`secret-scanner`](skills/secret-scanner/SKILL.md) | Leaked credentials: AWS/GitHub/Slack/Stripe tokens, private keys, hardcoded secrets — evidence always redacted | `scan_secrets.py` |
 | [`dependency-audit`](skills/dependency-audit/SKILL.md) | Manifest supply-chain hygiene: wildcard/unpinned versions, git/URL deps, missing lockfiles (npm/pip/Cargo/Go) | `scan_dependencies.py` |
+| [`llm-cost-xray`](skills/llm-cost-xray/SKILL.md) | LLM API cost risks: premium model on trivial tasks, missing max_tokens, no prompt caching, unbounded loops, context stuffing | `scan_llm_cost.py` |
+| [`agent-flight-recorder`](skills/agent-flight-recorder/SKILL.md) | Audit agent session logs (JSONL): destructive shell, curl\|sh, secrets in tool outputs, prompt injection in tool results, tool loops, unknown hosts, missing approval gates | `scan_session.py` |
 
 Every skill is self-contained: copy one folder and it works. Scripts need
 only Python 3.10+ standard library — no pip installs, ever.
@@ -78,7 +80,7 @@ python3 tools/run_all.py /path/to/repo --only secrets,deps --fail-on high
 python3 tools/run_all.py --tui /path/to/repo
 ```
 
-**TUI:** left pane lists the eight skills and severity-coloured
+**TUI:** left pane lists the ten skills and severity-coloured
 findings, right pane shows the selected finding's `file:line` snippet
 and remediation. Keys: `↑/↓` navigate · `/` filter · `Tab` switch
 pane · `q` quit. Non-TTY runs fail with a clear message — use
@@ -88,7 +90,7 @@ pane · `q` quit. Non-TTY runs fail with a clear message — use
 `SHA256SUMS` from [GitHub Releases](https://github.com/raghavkhandal72-coder/cybersec-agent-skills/releases)
 (built by the release workflow on `v*` tags), or vendor a single
 `skills/<name>/` directory into your project — each is self-contained.
-Tooling can discover all eight skills via [`skills.json`](skills.json).
+Tooling can discover all ten skills via [`skills.json`](skills.json).
 
 Then ask your agent *"run a PQC audit on this repo and generate a CBOM"* or
 *"audit this MCP server before I install it"* — the skill descriptions are
@@ -192,11 +194,13 @@ expected detections. Latest measured run:
 | bug-bounty CVSS (v3.1 = 9.8, v3.1 = 10.0, v4.0 labelled approx.) | 3 | 3/3 pass |
 | secret-scanner (AWS, GitHub, Stripe, hardcoded, DSN, redaction) | 6 | 6/6 pass |
 | dependency-audit (wildcard, git dep, unpinned, lockfile, editable) | 5 | 5/5 pass |
+| llm-cost-xray (premium-on-trivial, max_tokens, caching, loop, stuffing, streaming, retry) | 7 | 7/7 pass |
+| agent-flight-recorder (pipe-to-shell, destructive, secret, injection, write-outside, unknown-host, loop, approval, redaction) | 9 | 9/9 pass |
 | unified runner (aggregate, SARIF, HTML, --fail-on gate) | 4 | 4/4 pass |
-| Clean controls (false positives, incl. clean Swift) | 7 | 7/7 pass, 0 false positives |
-| **Total** | **67** | **67/67 pass** |
+| Clean controls (false positives, incl. clean Swift + clean LLM app + clean session) | 9 | 9/9 pass, 0 false positives |
+| **Total** | **85** | **85/85 pass** |
 
-Unit tests: `python3 -m unittest discover -s tests` — **27 tests, all
+Unit tests: `python3 -m unittest discover -s tests` — **38 tests, all
 passing**, in CI across Linux/macOS/Windows × Python 3.10/3.12. These
 numbers measure detection on the bundled samples only — see limitations.
 
@@ -207,7 +211,7 @@ numbers measure detection on the bundled samples only — see limitations.
 | Findings | Model's best guess | Scanner output with `file:line` evidence |
 | Reproducibility | Varies per run/model | Deterministic scripts, same input → same output |
 | Machine-readable output | Markdown prose | SARIF 2.1.0 + CycloneDX 1.6 CBOM |
-| Proof it works | README claims | `evals/` you can run: 67/67, 0 false positives on clean controls |
+| Proof it works | README claims | `evals/` you can run: 85/85, 0 false positives on clean controls |
 | Dependencies | Varies | Python 3.10+ stdlib only |
 
 ## Threat model & non-goals
@@ -232,7 +236,9 @@ testing, or human review.
 - Dependency pinning hygiene: wildcard/unpinned/git-URL deps, missing
   lockfiles (offline only)
 - Dangerous C/C++ functions, use-after-free shapes, Rust `unsafe` surface
-- Cloud/LLM cost-leak patterns in Terraform/Docker/code
+- Cloud/LLM cost-leak patterns in Terraform/Docker/code, and LLM API
+  cost risks (model routing, caps, caching, loops, context stuffing)
+  with qualitative savings tiers — no invented prices
 
 **What this does NOT do (non-goals):**
 

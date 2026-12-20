@@ -7,6 +7,25 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- Tenth skill `agent-flight-recorder`: stdlib auditor for AI agent
+  session logs (JSONL transcripts) — destructive shell, `curl|sh`
+  pipe-to-shell, secrets in tool outputs (evidence redacted), prompt
+  injection in tool results, tool loops, writes outside the workspace,
+  unknown hosts (`--allow-host` to extend), missing approval gates.
+  JSON/SARIF 2.1.0. Wired into `tools/run_all.py` (`--only flight`),
+  the TUI skill list, and `skills.json`; vulnerable + clean session
+  eval fixtures. Evals 75 → 85, unit tests 35 → 38, 0 clean false
+  positives.
+- Ninth skill `llm-cost-xray`: stdlib scanner for LLM API cost risks
+  (OpenAI/Anthropic/Gemini/Bedrock call shapes) — premium model on
+  trivial-looking tasks (labelled heuristic), missing `max_tokens`,
+  long static system prompt without prompt caching, unbounded LLM
+  loops, whole-file context stuffing, retry without backoff,
+  non-streaming long generations. Savings guidance is qualitative
+  relative tiers only, deliberately no price table. Wired into
+  `tools/run_all.py` (`--only llm-cost`), the TUI skill list, and
+  `skills.json`; vulnerable + clean eval fixtures. Evals 67 → 75,
+  unit tests 32 → 35, 0 clean false positives.
 - Interactive TUI: `python3 tools/run_all.py --tui [PATH]` opens a
   Codex-style dark 2-pane terminal UI (stdlib `curses`, zero new
   dependencies) — skills + severity-coloured findings on the left,
