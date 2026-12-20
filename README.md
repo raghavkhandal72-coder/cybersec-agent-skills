@@ -4,6 +4,8 @@
 
 # cybersec-agent-skills
 
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/raghavkhandal72-coder/cybersec-agent-skills/badge)](https://scorecard.dev/viewer/?uri=github.com/raghavkhandal72-coder/cybersec-agent-skills)
+
 **Security skills for AI coding agents that run real code — not just prompt text.**
 
 [![CI](https://github.com/raghavkhandal72-coder/cybersec-agent-skills/actions/workflows/ci.yml/badge.svg)](https://github.com/raghavkhandal72-coder/cybersec-agent-skills/actions/workflows/ci.yml)
