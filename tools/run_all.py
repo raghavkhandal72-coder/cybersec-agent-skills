@@ -31,6 +31,8 @@ SCANNERS = {
     "memory": "skills/memory-safety-audit/scripts/scan_memory_safety.py",
     "secrets": "skills/secret-scanner/scripts/scan_secrets.py",
     "deps": "skills/dependency-audit/scripts/scan_dependencies.py",
+    "llm-cost": "skills/llm-cost-xray/scripts/scan_llm_cost.py",
+    "flight": "skills/agent-flight-recorder/scripts/scan_session.py",
 }
 SEVERITY_RANK = {"info": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
 

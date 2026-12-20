@@ -198,6 +198,44 @@ def main() -> int:
     check("deps: missing lockfile", has(deps, rule="deps/missing-lockfile"))
     check("deps: editable install", has(deps, rule="deps/editable-install"))
 
+    # --- llm-cost-xray ---------------------------------------------------
+    llm = findings(SKILLS / "llm-cost-xray/scripts/scan_llm_cost.py",
+                   EVALS / "vulnerable/llm-cost")
+    check("llm-cost: premium model on trivial task",
+          has(llm, rule="llm-cost/expensive-model-trivial"))
+    check("llm-cost: missing max_tokens",
+          has(llm, rule="llm-cost/missing-max-tokens"))
+    check("llm-cost: no prompt caching",
+          has(llm, rule="llm-cost/no-prompt-caching"))
+    check("llm-cost: unbounded loop",
+          has(llm, rule="llm-cost/unbounded-loop"))
+    check("llm-cost: context stuffing",
+          has(llm, rule="llm-cost/context-stuffing"))
+    check("llm-cost: streaming disabled",
+          has(llm, rule="llm-cost/streaming-disabled"))
+    check("llm-cost: no retry/backoff",
+          has(llm, rule="llm-cost/no-retry-backoff"))
+
+    # --- agent-flight-recorder -------------------------------------------
+    flight = findings(
+        SKILLS / "agent-flight-recorder/scripts/scan_session.py",
+        EVALS / "vulnerable/agent-session")
+    check("flight: pipe-to-shell", has(flight, rule="flight/pipe-to-shell"))
+    check("flight: destructive shell",
+          has(flight, rule="flight/destructive-shell"))
+    check("flight: secret in output",
+          has(flight, rule="flight/secret-in-output"))
+    check("flight: prompt injection in tool result",
+          has(flight, rule="flight/prompt-injection"))
+    check("flight: write outside workspace",
+          has(flight, rule="flight/write-outside-workspace"))
+    check("flight: unknown host", has(flight, rule="flight/unknown-host"))
+    check("flight: tool loop", has(flight, rule="flight/tool-loop"))
+    check("flight: missing approval gate",
+          has(flight, rule="flight/missing-approval-gate"))
+    check("flight: evidence redacted",
+          all("AKIAZZZZ" not in f["evidence"] for f in flight))
+
     # --- unified runner ---------------------------------------------------
     proc = run_script(ROOT / "tools/run_all.py",
                       str(EVALS / "vulnerable/leaked-secrets"),
@@ -262,6 +300,17 @@ def main() -> int:
         EVALS / "clean")
     check("clean: no dependency findings on clean controls", not clean_deps,
           f"{len(clean_deps)} false positive(s)")
+
+    clean_llm = findings(SKILLS / "llm-cost-xray/scripts/scan_llm_cost.py",
+                         EVALS / "clean/clean_llm.py")
+    check("clean: no llm-cost findings on clean LLM app", not clean_llm,
+          f"{len(clean_llm)} false positive(s)")
+
+    clean_flight = findings(
+        SKILLS / "agent-flight-recorder/scripts/scan_session.py",
+        EVALS / "clean/clean_session.jsonl")
+    check("clean: no flight findings on clean session", not clean_flight,
+          f"{len(clean_flight)} false positive(s)")
 
     # --- summary ---------------------------------------------------------
     passed = sum(1 for _, ok, _ in cases if ok)
