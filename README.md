@@ -12,7 +12,7 @@
 [![SARIF 2.1.0](https://img.shields.io/badge/output-SARIF%202.1.0-orange.svg)](https://sarifweb.azurewebsites.net/)
 [![CycloneDX 1.6 CBOM](https://img.shields.io/badge/output-CycloneDX%201.6%20CBOM-orange.svg)](https://cyclonedx.org/)
 
-*56/56 eval cases passing · 23 unit tests · zero dependencies (Python stdlib only)*
+*56/56 eval cases passing · 25 unit tests · zero dependencies (Python stdlib only)*
 
 </div>
 
@@ -76,6 +76,30 @@ Tooling can discover all eight skills via [`skills.json`](skills.json).
 Then ask your agent *"run a PQC audit on this repo and generate a CBOM"* or
 *"audit this MCP server before I install it"* — the skill descriptions are
 written to trigger on exactly those requests.
+
+## 🤖 Zero-AI GitHub Action
+
+Don't want an LLM in your CI bill? This repo is also a composite GitHub
+Action that runs the same deterministic scanners on every PR — no API keys,
+no token cost — and uploads SARIF to the Security tab:
+
+```yaml
+permissions:
+  contents: read
+  security-events: write   # required to upload SARIF
+
+steps:
+  - uses: actions/checkout@v4 # pin to a full commit SHA
+  - uses: raghavkhandal72-coder/cybersec-agent-skills@main
+    with:
+      path: "."
+      fail-on: high        # job fails after upload on high+ findings
+```
+
+Inputs: `path`, `only` (scanner subset), `fail-on`, `sarif-file`,
+`upload-sarif`, `python-version`. Full reference, examples, and a manual
+(no-action) alternative: [docs/GITHUB_ACTIONS.md](docs/GITHUB_ACTIONS.md).
+Pin the action to a full commit SHA in production, like any other action.
 
 ## 👀 Real demo output
 
@@ -155,7 +179,7 @@ expected detections. Latest measured run:
 | Clean controls (false positives) | 5 | 5/5 pass, 0 false positives |
 | **Total** | **56** | **56/56 pass** |
 
-Unit tests: `python3 -m unittest discover -s tests` — **23 tests, all
+Unit tests: `python3 -m unittest discover -s tests` — **25 tests, all
 passing**, in CI across Linux/macOS/Windows × Python 3.10/3.12. These
 numbers measure detection on the bundled samples only — see limitations.
 
@@ -168,6 +192,44 @@ numbers measure detection on the bundled samples only — see limitations.
 | Machine-readable output | Markdown prose | SARIF 2.1.0 + CycloneDX 1.6 CBOM |
 | Proof it works | README claims | `evals/` you can run: 56/56, 0 false positives on clean controls |
 | Dependencies | Varies | Python 3.10+ stdlib only |
+
+## Threat model & non-goals
+
+These scanners are **deterministic lexical heuristics**: pattern and
+entropy matching over source text, with `file:line` evidence. They are a
+fast, explainable first pass for an agent or a CI gate — not a proof of
+security, and not a replacement for AST/dataflow analysis, dynamic
+testing, or human review.
+
+**What this catches (review leads with evidence):**
+
+- Leaked credential shapes in the working tree (cloud/VCS/chat/payment
+  tokens, private-key blocks, high-entropy hardcoded secrets, passworded
+  connection strings) — evidence always redacted
+- Quantum-vulnerable and weak crypto identifiers (RSA/ECDSA/X25519-only,
+  SHA-1/MD5/DES…) plus a CycloneDX CBOM inventory for migration planning
+- MCP tool-poisoning phrases, shell-exec and SSRF shapes in server code,
+  and tool-schema drift against a pinned `mcp.lock`
+- GitHub Actions supply-chain smells: unpinned actions, `write-all`
+  permissions, script injection, `curl | bash`
+- Dependency pinning hygiene: wildcard/unpinned/git-URL deps, missing
+  lockfiles (offline only)
+- Dangerous C/C++ functions, use-after-free shapes, Rust `unsafe` surface
+- Cloud/LLM cost-leak patterns in Terraform/Docker/code
+
+**What this does NOT do (non-goals):**
+
+- No dataflow/taint analysis — obfuscated, encoded, split, or
+  dynamically constructed secrets and crypto calls will be missed, and
+  comments/test fixtures can be flagged
+- No CVE/vulnerability database lookup for dependencies, no live cloud
+  or endpoint probing, no binary analysis, no git-history secret scan
+- No exploitation, no auto-fix, and no guarantee that "no findings"
+  means "secure" — a clean run means these patterns were absent
+- No LLM judgement in the scanners or the GitHub Action: same input,
+  same output, zero API keys; interpretation stays with you/your agent
+- SARIF evidence includes matched source lines (secrets redacted) —
+  handle reports with the same care as the code they came from
 
 ## Honest limitations
 
@@ -212,6 +274,8 @@ MCP sample.
 - [x] `hash_tools.py` hash parity with `mcp-lock` (canonical SHA-256, verified on the same payload)
 - [x] `secret-scanner` + `dependency-audit` skills, unified `tools/run_all.py`
   runner with aggregated SARIF/HTML reports
+- [x] Zero-AI GitHub Action wrapper (`action.yml`) — deterministic CI scan
+  with SARIF upload, no LLM/API keys
 - [ ] Additional skills driven by issues — tell us what audit you repeat
 
 ## Part of an ecosystem
@@ -228,8 +292,9 @@ MCP sample.
 - [Examples](examples/README.md) — every skill run against the vulnerable
   samples, real output included
 - [Architecture](docs/ARCHITECTURE.md) — design, threat model, tradeoffs
-- [GitHub Actions](docs/GITHUB_ACTIONS.md) — run all scanners in CI,
-  upload aggregated SARIF to the Security tab
+- [GitHub Actions](docs/GITHUB_ACTIONS.md) — zero-AI composite action
+  (`uses: raghavkhandal72-coder/cybersec-agent-skills@main`), inputs,
+  SARIF upload to the Security tab
 - [Changelog](CHANGELOG.md) · [Security policy](SECURITY.md)
 
 ## Contributing

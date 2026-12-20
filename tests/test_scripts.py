@@ -308,5 +308,52 @@ class TestRunAll(unittest.TestCase):
                             for f in report["findings"]))
 
 
+class TestGitHubAction(unittest.TestCase):
+    """The zero-AI composite action at the repo root (action.yml)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.path = ROOT / "action.yml"
+        cls.text = cls.path.read_text(encoding="utf-8") \
+            if cls.path.exists() else ""
+
+    def test_action_exists_and_is_composite(self):
+        self.assertTrue(self.path.exists(), "root action.yml missing")
+        self.assertIn("using: composite", self.text)
+        for inp in ("path:", "only:", "fail-on:", "sarif-file:",
+                    "upload-sarif:"):
+            self.assertIn(inp, self.text)
+        # Runs the unified runner from the action checkout, uploads SARIF.
+        self.assertIn("tools/run_all.py", self.text)
+        self.assertIn("github.action_path", self.text)
+        self.assertIn("github/codeql-action/upload-sarif@", self.text)
+        self.assertIn("actions/setup-python@", self.text)
+        self.assertIn("GITHUB_STEP_SUMMARY", self.text)
+
+    def test_action_is_zero_ai_and_yaml_parses(self):
+        # No LLM/API-key surface: nothing to leak, nothing to pay for.
+        for forbidden in ("OPENAI", "ANTHROPIC", "api-key", "api_key",
+                          "secrets."):
+            self.assertNotIn(forbidden, self.text)
+        try:
+            import yaml
+        except ImportError:
+            self.skipTest("PyYAML not installed; text checks above apply")
+        doc = yaml.safe_load(self.text)
+        self.assertEqual(doc["runs"]["using"], "composite")
+        self.assertEqual(
+            set(doc["inputs"]),
+            {"path", "only", "fail-on", "sarif-file", "upload-sarif",
+             "python-version"})
+        self.assertEqual(doc["inputs"]["upload-sarif"]["default"], "true")
+        steps = doc["runs"]["steps"]
+        self.assertTrue(any("upload-sarif" in str(s.get("uses", ""))
+                            for s in steps))
+        # Every run step in a composite action must declare a shell.
+        for step in steps:
+            if "run" in step:
+                self.assertIn("shell", step)
+
+
 if __name__ == "__main__":
     unittest.main()

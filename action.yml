@@ -1,0 +1,140 @@
+name: cybersec-agent-skills scan
+description: >-
+  Zero-AI deterministic security scan (secrets, weak/PQC crypto, MCP,
+  CI supply chain, dependencies, memory safety, FinOps) with SARIF 2.1.0
+  upload to GitHub Code Scanning. No LLM, no API keys, no per-PR token cost.
+author: Raghav Khandal
+
+branding:
+  icon: shield
+  color: purple
+
+inputs:
+  path:
+    description: Path in the checked-out workspace to scan.
+    required: false
+    default: "."
+  only:
+    description: >-
+      Comma-separated scanner subset (crypto,mcp,ci,finops,memory,secrets,
+      deps). Empty runs all scanners.
+    required: false
+    default: ""
+  fail-on:
+    description: >-
+      Fail the job after SARIF upload when a finding at or above this
+      severity exists: high, medium, or info. Empty never fails on findings.
+    required: false
+    default: "high"
+  sarif-file:
+    description: Where to write the aggregated SARIF 2.1.0 report.
+    required: false
+    default: "cybersec-agent-skills.sarif"
+  upload-sarif:
+    description: >-
+      Upload the SARIF report to GitHub Code Scanning (Security tab).
+      Requires `security-events: write` permission in the calling workflow.
+    required: false
+    default: "true"
+  python-version:
+    description: Python version for the stdlib-only scanners.
+    required: false
+    default: "3.12"
+
+outputs:
+  sarif-file:
+    description: Path of the generated SARIF report.
+    value: ${{ steps.scan.outputs.sarif-file }}
+  findings-count:
+    description: Total number of findings across all scanners run.
+    value: ${{ steps.scan.outputs.findings-count }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      # Pin to a full commit SHA in production (tags are mutable).
+      uses: actions/setup-python@v5 # pin to a full commit SHA
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Run deterministic scanners (no LLM, no API keys)
+      id: scan
+      shell: bash
+      env:
+        SCAN_PATH: ${{ inputs.path }}
+        SCAN_ONLY: ${{ inputs.only }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        SARIF_FILE: ${{ inputs.sarif-file }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        set -euo pipefail
+        case "$FAIL_ON" in
+          ""|high|medium|info) ;;
+          *) echo "::error::fail-on must be high, medium, info, or empty (got: $FAIL_ON)"; exit 2 ;;
+        esac
+        args=("$SCAN_PATH" --format sarif -o "$SARIF_FILE")
+        if [ -n "$SCAN_ONLY" ]; then
+          args+=(--only "$SCAN_ONLY")
+        fi
+        # The gate is applied in a later step so SARIF is uploaded first,
+        # even when findings fail the job.
+        python3 "$ACTION_PATH/tools/run_all.py" "${args[@]}"
+        FAIL_ON="$FAIL_ON" SARIF_FILE="$SARIF_FILE" python3 - <<'PY'
+        import json, os
+        from pathlib import Path
+
+        sarif = json.loads(Path(os.environ["SARIF_FILE"]).read_text())
+        results = sarif["runs"][0].get("results", [])
+        counts = {"error": 0, "warning": 0, "note": 0}
+        for r in results:
+            counts[r.get("level", "note")] = counts.get(r.get("level", "note"), 0) + 1
+        # SARIF levels map back to runner severities: error=high,
+        # warning=medium, note=info.
+        rank = {"info": 0, "medium": 1, "high": 2}
+        present = []
+        if counts["error"]:
+            present.append("high")
+        if counts["warning"]:
+            present.append("medium")
+        if counts["note"]:
+            present.append("info")
+        fail_on = os.environ["FAIL_ON"]
+        gate = bool(fail_on) and any(rank[s] >= rank[fail_on] for s in present)
+        summary = [
+            "## cybersec-agent-skills scan",
+            "",
+            f"- Findings: **{len(results)}** "
+            f"({counts['error']} high, {counts['warning']} medium, "
+            f"{counts['note']} info)",
+            f"- SARIF: `{os.environ['SARIF_FILE']}`",
+            "- Engine: deterministic stdlib Python scanners — no LLM, "
+            "no API keys.",
+            "",
+            "Findings are lexical heuristics with file:line evidence; "
+            "triage them as review leads, not proof.",
+        ]
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as fh:
+            fh.write("\n".join(summary) + "\n")
+        with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+            fh.write(f"sarif-file={os.environ['SARIF_FILE']}\n")
+            fh.write(f"findings-count={len(results)}\n")
+            fh.write(f"gate-failed={'true' if gate else 'false'}\n")
+        PY
+
+    - name: Upload SARIF to GitHub Code Scanning
+      if: ${{ inputs.upload-sarif == 'true' }}
+      # Pin to a full commit SHA in production (tags are mutable).
+      uses: github/codeql-action/upload-sarif@v3 # pin to a full commit SHA
+      with:
+        sarif_file: ${{ inputs.sarif-file }}
+        category: cybersec-agent-skills
+
+    - name: Apply fail-on gate
+      if: ${{ steps.scan.outputs.gate-failed == 'true' }}
+      shell: bash
+      env:
+        FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        echo "::error::Findings at or above '$FAIL_ON' severity were reported. See the Security tab / SARIF report."
+        exit 1

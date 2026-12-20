@@ -16,9 +16,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Unified runner `tools/run_all.py`: runs all seven scanners, aggregates
   findings to JSON, SARIF 2.1.0, or a standalone HTML report, with
   `--only` subsets and `--fail-on` CI gating.
-- `docs/GITHUB_ACTIONS.md` consumer workflow example (aggregated SARIF
-  upload to Code Scanning).
-- Evals 39 → 56 cases, unit tests 14 → 23, still 0 false positives on
+- Zero-AI GitHub Action wrapper: root `action.yml` composite action
+  (`path`, `only`, `fail-on`, `sarif-file`, `upload-sarif` inputs) running
+  `tools/run_all.py` in CI and uploading aggregated SARIF 2.1.0 to Code
+  Scanning — no LLM, no API keys. `docs/GITHUB_ACTIONS.md` documents
+  `uses: raghavkhandal72-coder/cybersec-agent-skills@main`, inputs,
+  permissions, SHA-pinning, and a manual no-action alternative.
+- README "Threat model & non-goals" section: what the lexical scanners
+  catch vs. explicitly do not (no dataflow, no CVE lookup, no history
+  scan, clean run ≠ secure).
+- Evals 39 → 56 cases, unit tests 14 → 25, still 0 false positives on
   clean controls.
 - Project logo, architecture documentation, worked examples, release /
   CodeQL / OpenSSF Scorecard workflows, `CITATION.cff`, `CODEOWNERS`.

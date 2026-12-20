@@ -1,12 +1,14 @@
 # Using cybersec-agent-skills in GitHub Actions
 
-Copy the workflow below into **your** repository as
-`.github/workflows/security-skills.yml`. It runs every scanner via the
-unified runner, uploads one aggregated SARIF file to the GitHub Security
-tab (Code Scanning), and fails the job on high-severity findings.
+This repo ships a **zero-AI composite GitHub Action** (`action.yml` at the
+repo root). It runs the deterministic, stdlib-only Python scanners via
+`tools/run_all.py` directly in your workflow — **no LLM calls, no API keys,
+no per-PR token cost** — and uploads one aggregated SARIF 2.1.0 report to
+the GitHub Security tab (Code Scanning).
 
-> This file lives in `docs/` on purpose: it is an example for consumers,
-> not a workflow this repo runs on itself.
+## Quickstart
+
+Add this to **your** repository as `.github/workflows/security-skills.yml`:
 
 ```yaml
 name: security-skills
@@ -17,13 +19,80 @@ on:
 
 permissions:
   contents: read
-  security-events: write   # required to upload SARIF
+  security-events: write   # required to upload SARIF to Code Scanning
 
 jobs:
   scan:
     runs-on: ubuntu-latest
     steps:
-      # Pin actions to full commit SHAs (see ci-supply-chain-hardening).
+      # Pin actions to full commit SHAs in production (tags are mutable) —
+      # including this one. @main is shown only to get you started.
+      - uses: actions/checkout@v4 # pin to a full commit SHA
+      - uses: raghavkhandal72-coder/cybersec-agent-skills@main
+        with:
+          path: "."
+          fail-on: high
+```
+
+That's it. The job summary shows the finding counts, the Security tab gets
+the SARIF alerts, and the job fails **after** the upload if any finding is
+at or above `fail-on` severity — so you always see the alerts, even on a
+red build.
+
+## Inputs
+
+| Input | Default | Description |
+| --- | --- | --- |
+| `path` | `.` | Path in the checked-out workspace to scan |
+| `only` | *(all)* | Comma-separated scanner subset: `crypto,mcp,ci,finops,memory,secrets,deps` |
+| `fail-on` | `high` | Fail after upload on findings at/above `high`, `medium`, or `info`; empty never fails on findings |
+| `sarif-file` | `cybersec-agent-skills.sarif` | Where the aggregated SARIF report is written |
+| `upload-sarif` | `true` | Upload to Code Scanning (needs `security-events: write`) |
+| `python-version` | `3.12` | Python for the stdlib-only scanners |
+
+Outputs: `sarif-file` (report path) and `findings-count` (total findings),
+usable from later steps via `steps.<id>.outputs.*` if you give the step an
+`id`.
+
+Examples:
+
+```yaml
+      # Secrets + dependency hygiene only, never fail the build:
+      - uses: raghavkhandal72-coder/cybersec-agent-skills@main
+        with:
+          only: secrets,deps
+          fail-on: ""
+
+      # Scan a subdirectory, keep the SARIF as a build artifact instead:
+      - uses: raghavkhandal72-coder/cybersec-agent-skills@main
+        with:
+          path: services/api
+          upload-sarif: "false"
+          sarif-file: api.sarif
+```
+
+## Notes
+
+- **Pin everything to full 40-character commit SHAs** before relying on
+  this in production — including `raghavkhandal72-coder/cybersec-agent-skills`
+  itself and the `actions/setup-python` /
+  `github/codeql-action/upload-sarif` steps inside it. Tags are mutable;
+  the ci-supply-chain-hardening skill flags exactly this.
+- Findings are **lexical heuristics with `file:line` evidence** — review
+  leads, not proof. Triage in the Security tab; dismiss with a reason
+  rather than disabling a rule. See "Threat model & non-goals" in the
+  README for what the scanners do and do not catch.
+- Secret-scanner evidence is redacted, so SARIF uploads never contain a
+  full credential. Other scanners include the matched source line as
+  evidence — treat the SARIF file like source code.
+- Code never leaves the runner except the SARIF upload you opt into.
+  There is no telemetry and no network call in the scanners themselves.
+
+## Manual alternative (no action)
+
+Prefer not to use a third-party action? Clone and run the runner yourself:
+
+```yaml
       - uses: actions/checkout@v4 # pin to a full commit SHA
       - uses: actions/setup-python@v5 # pin to a full commit SHA
         with:
@@ -40,14 +109,5 @@ jobs:
         run: python3 /tmp/skills/tools/run_all.py . --fail-on high -o /dev/null
 ```
 
-Notes:
-
-- Pin every `uses:` to a full 40-character commit SHA before relying on
-  this in production — tags are mutable (the ci-supply-chain-hardening
-  skill flags exactly this).
-- `--only secrets,deps` runs a subset; `--format html -o report.html`
-  produces a shareable report artifact instead of SARIF.
-- Findings are lexical heuristics with `file:line` evidence. Triage in
-  the Security tab; dismiss with a reason rather than disabling a rule.
-- Secret-scanner evidence is redacted, so SARIF uploads never contain a
-  full credential.
+`--format html -o report.html` produces a shareable report artifact
+instead of SARIF.
