@@ -69,6 +69,22 @@
       "scripts": [
         "skills/dependency-audit/scripts/scan_dependencies.py"
       ]
+    },
+    {
+      "name": "llm-cost-xray",
+      "description": "X-ray LLM API usage (OpenAI/Anthropic/Gemini/Bedrock) for cost risks: premium models on trivial tasks, missing max_tokens, no prompt caching, unbounded loops, context stuffing, retry without backoff, non-streaming long generations. Qualitative savings tiers, no invented prices.",
+      "path": "skills/llm-cost-xray",
+      "scripts": [
+        "skills/llm-cost-xray/scripts/scan_llm_cost.py"
+      ]
+    },
+    {
+      "name": "agent-flight-recorder",
+      "description": "Audit AI agent session logs (JSONL transcripts): destructive shell, curl|sh, secrets in tool outputs, prompt injection in tool results, tool loops, writes outside workspace, unknown hosts, missing approval gates. SARIF/JSON, redacted evidence.",
+      "path": "skills/agent-flight-recorder",
+      "scripts": [
+        "skills/agent-flight-recorder/scripts/scan_session.py"
+      ]
     }
   ]
 }
