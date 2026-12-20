@@ -7,6 +7,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- Interactive TUI: `python3 tools/run_all.py --tui [PATH]` opens a
+  Codex-style dark 2-pane terminal UI (stdlib `curses`, zero new
+  dependencies) — skills + severity-coloured findings on the left,
+  finding details/`file:line` snippet/remediation on the right,
+  `↑/↓` navigate · `/` filter · `Tab` switch pane · `q` quit.
+  Terminal state restored on exit/Ctrl+C via `curses.wrapper`;
+  non-TTY runs error clearly. State/render logic is pure and
+  headless-tested; unit tests 27 → 32, evals still 67/67.
 - Swift security rules: `memory-safety-audit` now scans `.swift` for
   unsafe pointers, `withUnsafeBytes` escape risk, force unwrap/cast/try
   (info, context-noted), and `Unmanaged.passUnretained`;

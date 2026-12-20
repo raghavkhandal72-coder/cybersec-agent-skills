@@ -72,7 +72,17 @@ python3 skills/ci-supply-chain-hardening/scripts/audit_workflows.py . --format s
 # …or run every scanner at once and aggregate (JSON / SARIF / HTML):
 python3 tools/run_all.py /path/to/repo --format html -o report.html
 python3 tools/run_all.py /path/to/repo --only secrets,deps --fail-on high
+
+# …or browse findings in a Codex-style 2-pane terminal UI
+# (stdlib curses, zero new deps; needs a TTY):
+python3 tools/run_all.py --tui /path/to/repo
 ```
+
+**TUI:** left pane lists the eight skills and severity-coloured
+findings, right pane shows the selected finding's `file:line` snippet
+and remediation. Keys: `↑/↓` navigate · `/` filter · `Tab` switch
+pane · `q` quit. Non-TTY runs fail with a clear message — use
+`--format json|sarif|html` for piped output.
 
 **Other install options:** download the versioned skills tarball +
 `SHA256SUMS` from [GitHub Releases](https://github.com/raghavkhandal72-coder/cybersec-agent-skills/releases)
