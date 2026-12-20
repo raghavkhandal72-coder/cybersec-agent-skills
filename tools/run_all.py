@@ -5,6 +5,7 @@
     python3 tools/run_all.py <repo> --format sarif -o all.sarif
     python3 tools/run_all.py <repo> --format html -o report.html
     python3 tools/run_all.py <repo> --only secrets,deps --fail-on high
+    python3 tools/run_all.py --tui <repo>             # interactive TUI
 
 Stdlib only. Each scanner runs as a subprocess exactly as an agent would
 run it standalone; findings are normalized to
@@ -172,6 +173,9 @@ def main(argv: list[str] | None = None) -> int:
                              + ",".join(SCANNERS))
     parser.add_argument("--fail-on", choices=["high", "medium", "info"],
                         help="exit 1 if any finding at/above this severity")
+    parser.add_argument("--tui", action="store_true",
+                        help="interactive 2-pane terminal UI (stdlib "
+                             "curses; needs a TTY)")
     args = parser.parse_args(argv)
     root = Path(args.path)
     if not root.exists():
@@ -184,6 +188,10 @@ def main(argv: list[str] | None = None) -> int:
             parser.error(f"unknown scanner(s): {', '.join(unknown)} "
                          f"(choose from {', '.join(SCANNERS)})")
     report = run_scanners(root, only)
+    if args.tui:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from tui import run_tui
+        return run_tui(report)
     if args.format == "sarif":
         text = json.dumps(to_sarif(report), indent=2)
     elif args.format == "html":

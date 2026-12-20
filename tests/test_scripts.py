@@ -36,6 +36,7 @@ scan_dependencies = load(
     "scan_dependencies",
     "skills/dependency-audit/scripts/scan_dependencies.py")
 run_all = load("run_all", "tools/run_all.py")
+tui = load("tui", "tools/tui.py")
 
 
 def write(tmp: str, name: str, content: str) -> Path:
@@ -405,6 +406,86 @@ class TestGitHubAction(unittest.TestCase):
         for step in steps:
             if "run" in step:
                 self.assertIn("shell", step)
+
+
+class TestTui(unittest.TestCase):
+    FINDINGS = [
+        {"tool": "secrets", "rule": "secrets/aws-key", "file": "a.py",
+         "line": 2, "severity": "critical", "title": "AWS key leaked",
+         "guidance": "Rotate the key now.", "evidence": "AKIA…"},
+        {"tool": "crypto", "rule": "crypto/rsa", "file": "b.py",
+         "line": 5, "severity": "medium", "title": "RSA-2048",
+         "guidance": "Migrate to ML-KEM.", "evidence": "rsa"},
+    ]
+
+    def state(self, tmp="."):
+        return tui.TuiState(findings=list(self.FINDINGS),
+                            per_tool={"secrets": 1, "crypto": 1},
+                            root=tmp)
+
+    def test_navigation_and_quit(self):
+        st = self.state()
+        st.handle_key("down")
+        self.assertEqual(st.selected, 1)
+        st.handle_key("down")  # clamps at the end
+        self.assertEqual(st.selected, 1)
+        st.handle_key("up")
+        self.assertEqual(st.selected, 0)
+        st.handle_key("G")
+        self.assertEqual(st.current()["tool"], "crypto")
+        st.handle_key("q")
+        self.assertTrue(st.quit)
+
+    def test_filter_mode(self):
+        st = self.state()
+        st.handle_key("/")
+        for ch in "secrets":
+            st.handle_key(ch)
+        st.handle_key("enter")
+        self.assertFalse(st.filtering)
+        self.assertEqual([f["tool"] for f in st.visible()], ["secrets"])
+        st.handle_key("/")
+        st.handle_key("backspace")
+        self.assertEqual(st.filter_text, "secret")
+        st.handle_key("esc")
+        st.handle_key("ctrl_c")
+        self.assertTrue(st.quit)
+
+    def test_tab_focus_scrolls_right_pane(self):
+        st = self.state()
+        st.handle_key("tab")
+        self.assertEqual(st.focus, "right")
+        st.handle_key("down")
+        self.assertEqual(st.right_scroll, 1)
+        self.assertEqual(st.selected, 0)
+        st.handle_key("tab")
+        self.assertEqual(st.focus, "left")
+
+    def test_render_lines_two_panes_and_bar(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write(tmp, "a.py", "x = 1\nKEY = 'redacted'\ny = 2\n")
+            rows = tui.render_lines(self.state(tmp), 110, 24)
+        self.assertEqual(len(rows), 24)
+        text = "\n".join("".join(t for t, _ in row) for row in rows)
+        for needle in ("SKILLS", "pqc-migration", "bug-bounty",
+                       "FINDINGS (2/2)", "CRITICAL", "MEDIUM",
+                       "AWS key leaked", "a.py:2", "SNIPPET",
+                       "KEY = 'redacted'", "REMEDIATION",
+                       "Rotate the key now.",
+                       "↑/↓ navigate · / filter · Tab switch pane · q quit"):
+            self.assertIn(needle, text)
+        self.assertIn("│", text)  # split-pane border
+        styles = {style for row in rows for _, style in row}
+        self.assertIn("selected", styles)
+
+    def test_render_empty_and_non_tty(self):
+        st = tui.TuiState(findings=[], root=".")
+        text = "\n".join("".join(t for t, _ in row)
+                         for row in tui.render_lines(st, 80, 20))
+        self.assertIn("no findings match", text)
+        # Headless test runner is not a TTY: clear error, exit 2.
+        if not sys.stdout.isatty():
+            self.assertEqual(tui.run_tui({"findings": []}), 2)
 
 
 if __name__ == "__main__":
