@@ -18,6 +18,13 @@
 
 ---
 
+
+<div align="center">
+
+<img src="assets/demo.gif" alt="cybersec-agent-skills demo — real output" width="860">
+
+</div>
+
 ## Why
 
 Ask a coding agent to "audit this repo for weak crypto" and it will grep a
