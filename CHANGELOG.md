@@ -7,6 +7,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- Two new skills (eight total): `secret-scanner` (leaked AWS/GitHub/
+  Slack/Stripe tokens, private keys, hardcoded high-entropy secrets,
+  DB connection strings; evidence always redacted) and
+  `dependency-audit` (wildcard/unpinned versions, git/URL deps, missing
+  lockfiles across npm/pip/Cargo/Go; offline pinning hygiene, no CVE
+  lookup).
+- Unified runner `tools/run_all.py`: runs all seven scanners, aggregates
+  findings to JSON, SARIF 2.1.0, or a standalone HTML report, with
+  `--only` subsets and `--fail-on` CI gating.
+- `docs/GITHUB_ACTIONS.md` consumer workflow example (aggregated SARIF
+  upload to Code Scanning).
+- Evals 39 → 56 cases, unit tests 14 → 23, still 0 false positives on
+  clean controls.
 - Project logo, architecture documentation, worked examples, release /
   CodeQL / OpenSSF Scorecard workflows, `CITATION.cff`, `CODEOWNERS`.
 

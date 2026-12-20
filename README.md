@@ -12,7 +12,7 @@
 [![SARIF 2.1.0](https://img.shields.io/badge/output-SARIF%202.1.0-orange.svg)](https://sarifweb.azurewebsites.net/)
 [![CycloneDX 1.6 CBOM](https://img.shields.io/badge/output-CycloneDX%201.6%20CBOM-orange.svg)](https://cyclonedx.org/)
 
-*39/39 eval cases passing · 14 unit tests · zero dependencies (Python stdlib only)*
+*56/56 eval cases passing · 23 unit tests · zero dependencies (Python stdlib only)*
 
 </div>
 
@@ -33,7 +33,7 @@ languages enterprise tooling already reads: **SARIF 2.1.0** (GitHub Security
 / Code Scanning tab) from every scanner, and a **CycloneDX 1.6 CBOM**
 (Cryptography Bill of Materials) from the PQC scanner.
 
-## The six skills
+## The eight skills
 
 | Skill | What it does | Script |
 | --- | --- | --- |
@@ -43,6 +43,8 @@ languages enterprise tooling already reads: **SARIF 2.1.0** (GitHub Security
 | [`finops-killer`](skills/finops-killer/SKILL.md) | Cloud + LLM cost-leak audit for Terraform/Docker/code | `scan_finops.py` |
 | [`memory-safety-audit`](skills/memory-safety-audit/SKILL.md) | C/C++ dangerous functions & use-after-free shapes; Rust `unsafe` surface | `scan_memory_safety.py` |
 | [`ci-supply-chain-hardening`](skills/ci-supply-chain-hardening/SKILL.md) | GitHub Actions: SHA pinning, least-privilege permissions, script injection | `audit_workflows.py` |
+| [`secret-scanner`](skills/secret-scanner/SKILL.md) | Leaked credentials: AWS/GitHub/Slack/Stripe tokens, private keys, hardcoded secrets — evidence always redacted | `scan_secrets.py` |
+| [`dependency-audit`](skills/dependency-audit/SKILL.md) | Manifest supply-chain hygiene: wildcard/unpinned versions, git/URL deps, missing lockfiles (npm/pip/Cargo/Go) | `scan_dependencies.py` |
 
 Every skill is self-contained: copy one folder and it works. Scripts need
 only Python 3.10+ standard library — no pip installs, ever.
@@ -59,13 +61,17 @@ cp -r skills/pqc-migration skills/mcp-security .claude/skills/
 # …or skip the agent and run a scanner directly:
 python3 skills/pqc-migration/scripts/scan_crypto.py /path/to/repo --format cbom -o cbom.json
 python3 skills/ci-supply-chain-hardening/scripts/audit_workflows.py . --format sarif -o ci.sarif
+
+# …or run every scanner at once and aggregate (JSON / SARIF / HTML):
+python3 tools/run_all.py /path/to/repo --format html -o report.html
+python3 tools/run_all.py /path/to/repo --only secrets,deps --fail-on high
 ```
 
 **Other install options:** download the versioned skills tarball +
 `SHA256SUMS` from [GitHub Releases](https://github.com/raghavkhandal72-coder/cybersec-agent-skills/releases)
 (built by the release workflow on `v*` tags), or vendor a single
 `skills/<name>/` directory into your project — each is self-contained.
-Tooling can discover all six skills via [`skills.json`](skills.json).
+Tooling can discover all eight skills via [`skills.json`](skills.json).
 
 Then ask your agent *"run a PQC audit on this repo and generate a CBOM"* or
 *"audit this MCP server before I install it"* — the skill descriptions are
@@ -143,10 +149,13 @@ expected detections. Latest measured run:
 | finops-killer (NAT, gp2, instance, provisioned, LLM model, max_tokens) | 6 | 6/6 pass |
 | memory-safety (gets, strcpy, format string, UAF, unsafe, transmute) | 6 | 6/6 pass |
 | bug-bounty CVSS (v3.1 = 9.8, v3.1 = 10.0, v4.0 labelled approx.) | 3 | 3/3 pass |
-| Clean controls (false positives) | 3 | 3/3 pass, 0 false positives |
-| **Total** | **39** | **39/39 pass** |
+| secret-scanner (AWS, GitHub, Stripe, hardcoded, DSN, redaction) | 6 | 6/6 pass |
+| dependency-audit (wildcard, git dep, unpinned, lockfile, editable) | 5 | 5/5 pass |
+| unified runner (aggregate, SARIF, HTML, --fail-on gate) | 4 | 4/4 pass |
+| Clean controls (false positives) | 5 | 5/5 pass, 0 false positives |
+| **Total** | **56** | **56/56 pass** |
 
-Unit tests: `python3 -m unittest discover -s tests` — **14 tests, all
+Unit tests: `python3 -m unittest discover -s tests` — **23 tests, all
 passing**, in CI across Linux/macOS/Windows × Python 3.10/3.12. These
 numbers measure detection on the bundled samples only — see limitations.
 
@@ -157,7 +166,7 @@ numbers measure detection on the bundled samples only — see limitations.
 | Findings | Model's best guess | Scanner output with `file:line` evidence |
 | Reproducibility | Varies per run/model | Deterministic scripts, same input → same output |
 | Machine-readable output | Markdown prose | SARIF 2.1.0 + CycloneDX 1.6 CBOM |
-| Proof it works | README claims | `evals/` you can run: 39/39, 0 false positives on clean controls |
+| Proof it works | README claims | `evals/` you can run: 56/56, 0 false positives on clean controls |
 | Dependencies | Varies | Python 3.10+ stdlib only |
 
 ## Honest limitations
@@ -170,6 +179,10 @@ numbers measure detection on the bundled samples only — see limitations.
   [FIRST calculator](https://www.first.org/cvss/calculator/4.0) before
   submitting a report. v3.1 scores are exact.
 - FinOps severities are qualitative; confirm savings against your bill.
+- Secret scanning is pattern + entropy based: encoded/split/novel-format
+  secrets and history-only leaks are missed. Evidence is redacted.
+- Dependency audit is offline pinning hygiene only — **no CVE lookup**.
+  Pair with pip-audit / npm audit / cargo audit / govulncheck.
 - For AST-level crypto scanning, pair this with
   [pqc-ast](https://github.com/raghavkhandal72-coder/pqc-ast) (below).
 
@@ -197,6 +210,8 @@ MCP sample.
 - [ ] Exact CVSS 4.0 scoring (replace the labelled approximation)
 - [ ] More eval samples per skill, including trickier clean controls
 - [x] `hash_tools.py` hash parity with `mcp-lock` (canonical SHA-256, verified on the same payload)
+- [x] `secret-scanner` + `dependency-audit` skills, unified `tools/run_all.py`
+  runner with aggregated SARIF/HTML reports
 - [ ] Additional skills driven by issues — tell us what audit you repeat
 
 ## Part of an ecosystem
@@ -213,6 +228,8 @@ MCP sample.
 - [Examples](examples/README.md) — every skill run against the vulnerable
   samples, real output included
 - [Architecture](docs/ARCHITECTURE.md) — design, threat model, tradeoffs
+- [GitHub Actions](docs/GITHUB_ACTIONS.md) — run all scanners in CI,
+  upload aggregated SARIF to the Security tab
 - [Changelog](CHANGELOG.md) · [Security policy](SECURITY.md)
 
 ## Contributing

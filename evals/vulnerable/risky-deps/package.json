@@ -1,0 +1,1 @@
+{"dependencies":{"exact-lib":"1.2.3","internal-lib":"git+https://github.com/example/internal-lib.git","left-pad":"*","lodash":"^4.17.21"},"name":"risky-deps-sample","version":"1.0.0"}

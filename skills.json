@@ -1,6 +1,6 @@
 {
   "name": "cybersec-agent-skills",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Security skills for AI coding agents that run real code: each skill pairs a SKILL.md workflow with a deterministic, stdlib-only Python scanner (SARIF 2.1.0 / CycloneDX 1.6 CBOM).",
   "license": "MIT",
   "repository": "https://github.com/raghavkhandal72-coder/cybersec-agent-skills",
@@ -9,37 +9,66 @@
       "name": "pqc-migration",
       "description": "Audit a codebase for quantum-vulnerable and weak cryptography, build a crypto inventory / CycloneDX 1.6 CBOM, emit SARIF, and plan migration to ML-KEM / ML-DSA.",
       "path": "skills/pqc-migration",
-      "scripts": ["skills/pqc-migration/scripts/scan_crypto.py"]
+      "scripts": [
+        "skills/pqc-migration/scripts/scan_crypto.py"
+      ]
     },
     {
       "name": "mcp-security",
       "description": "Audit MCP servers for tool poisoning, prompt injection in tool descriptions, schema rug-pulls, SSRF and secret exfiltration; pin tool definitions in an mcp.lock hash lockfile.",
       "path": "skills/mcp-security",
-      "scripts": ["skills/mcp-security/scripts/scan_mcp.py", "skills/mcp-security/scripts/hash_tools.py"]
+      "scripts": [
+        "skills/mcp-security/scripts/scan_mcp.py",
+        "skills/mcp-security/scripts/hash_tools.py"
+      ]
     },
     {
       "name": "bug-bounty",
       "description": "Write high-quality vulnerability reports with correct CVSS 3.1 scoring, CVSS 4.0 vector parsing, minimal PoCs and Nuclei template guidance.",
       "path": "skills/bug-bounty",
-      "scripts": ["skills/bug-bounty/scripts/cvss.py"]
+      "scripts": [
+        "skills/bug-bounty/scripts/cvss.py"
+      ]
     },
     {
       "name": "finops-killer",
       "description": "Audit Terraform, Docker, Kubernetes and application code for cloud and LLM cost leaks, with SARIF/JSON findings and concrete fixes.",
       "path": "skills/finops-killer",
-      "scripts": ["skills/finops-killer/scripts/scan_finops.py"]
+      "scripts": [
+        "skills/finops-killer/scripts/scan_finops.py"
+      ]
     },
     {
       "name": "memory-safety-audit",
       "description": "Audit C/C++ for dangerous libc functions and Rust for unsafe blocks, transmute and raw pointers, with SARIF output and safe-alternative fixes.",
       "path": "skills/memory-safety-audit",
-      "scripts": ["skills/memory-safety-audit/scripts/scan_memory_safety.py"]
+      "scripts": [
+        "skills/memory-safety-audit/scripts/scan_memory_safety.py"
+      ]
     },
     {
       "name": "ci-supply-chain-hardening",
       "description": "Audit GitHub Actions workflows: pin actions to commit SHAs, least-privilege GITHUB_TOKEN, script-injection and pull_request_target patterns, with SARIF output.",
       "path": "skills/ci-supply-chain-hardening",
-      "scripts": ["skills/ci-supply-chain-hardening/scripts/audit_workflows.py"]
+      "scripts": [
+        "skills/ci-supply-chain-hardening/scripts/audit_workflows.py"
+      ]
+    },
+    {
+      "name": "secret-scanner",
+      "description": "Scan a repo for leaked credentials (AWS/GitHub/Slack/Stripe tokens, private keys, hardcoded high-entropy secrets, DB connection strings) with redacted evidence and SARIF output.",
+      "path": "skills/secret-scanner",
+      "scripts": [
+        "skills/secret-scanner/scripts/scan_secrets.py"
+      ]
+    },
+    {
+      "name": "dependency-audit",
+      "description": "Audit package.json, requirements.txt, Cargo.toml and go.mod for wildcard/unpinned versions, git/URL dependencies, missing lockfiles and replace directives, with SARIF output. Pinning hygiene only, no CVE lookup.",
+      "path": "skills/dependency-audit",
+      "scripts": [
+        "skills/dependency-audit/scripts/scan_dependencies.py"
+      ]
     }
   ]
 }

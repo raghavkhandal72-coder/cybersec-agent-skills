@@ -148,6 +148,54 @@ def main() -> int:
     check("cvss: v4.0 parsed + labelled approximation",
           result["approximation"] is True and result["score"] >= 9.0)
 
+
+    # --- secret-scanner -------------------------------------------------
+    secrets = findings(SKILLS / "secret-scanner/scripts/scan_secrets.py",
+                       EVALS / "vulnerable/leaked-secrets")
+    check("secrets: AWS access key", has(secrets, rule="secrets/aws-access-key"))
+    check("secrets: GitHub token", has(secrets, rule="secrets/github-token"))
+    check("secrets: Stripe live key", has(secrets, rule="secrets/stripe-key"))
+    check("secrets: hardcoded high-entropy key",
+          has(secrets, rule="secrets/hardcoded-secret"))
+    check("secrets: DB connection string",
+          has(secrets, rule="secrets/connection-string"))
+    check("secrets: evidence redacted (no full secret printed)",
+          all("[redacted" in f["evidence"] for f in secrets))
+
+    # --- dependency-audit -----------------------------------------------
+    deps = findings(SKILLS / "dependency-audit/scripts/scan_dependencies.py",
+                    EVALS / "vulnerable/risky-deps")
+    check("deps: wildcard version", has(deps, rule="deps/wildcard-version"))
+    check("deps: git/URL dependency", has(deps, rule="deps/url-dependency"))
+    check("deps: unpinned version", has(deps, rule="deps/unpinned-version"))
+    check("deps: missing lockfile", has(deps, rule="deps/missing-lockfile"))
+    check("deps: editable install", has(deps, rule="deps/editable-install"))
+
+    # --- unified runner ---------------------------------------------------
+    proc = run_script(ROOT / "tools/run_all.py",
+                      str(EVALS / "vulnerable/leaked-secrets"),
+                      "--only", "secrets,deps")
+    report = json.loads(proc.stdout)
+    check("runner: aggregates scanners",
+          report["summary"]["by_tool"].get("secrets", 0) >= 5
+          and report["summary"]["total"] >= 5 and not report["errors"])
+    proc = run_script(ROOT / "tools/run_all.py",
+                      str(EVALS / "vulnerable/risky-deps"),
+                      "--only", "deps", "--format", "sarif")
+    sarif = json.loads(proc.stdout)
+    check("runner: aggregated SARIF 2.1.0",
+          sarif.get("version") == "2.1.0"
+          and len(sarif["runs"][0]["results"]) >= 5)
+    proc = run_script(ROOT / "tools/run_all.py",
+                      str(EVALS / "vulnerable/leaked-secrets"),
+                      "--only", "secrets", "--format", "html")
+    check("runner: HTML report, secrets stay redacted",
+          "<table" in proc.stdout and "AKIAZZZZ" not in proc.stdout)
+    proc = run_script(ROOT / "tools/run_all.py",
+                      str(EVALS / "vulnerable/leaked-secrets"),
+                      "--only", "secrets", "--fail-on", "high")
+    check("runner: --fail-on high gates", proc.returncode == 1)
+
     # --- clean controls (false positives) ------------------------------
     clean_crypto = findings(SKILLS / "pqc-migration/scripts/scan_crypto.py",
                             EVALS / "clean/clean_app.py")
@@ -164,6 +212,17 @@ def main() -> int:
                          EVALS / "clean/clean_app.py")
     check("clean: no MCP findings on clean app", not clean_mcp,
           f"{len(clean_mcp)} false positive(s)")
+
+
+    clean_secrets = findings(SKILLS / "secret-scanner/scripts/scan_secrets.py",
+                             EVALS / "clean")
+    check("clean: no secret findings on clean controls", not clean_secrets,
+          f"{len(clean_secrets)} false positive(s)")
+    clean_deps = findings(
+        SKILLS / "dependency-audit/scripts/scan_dependencies.py",
+        EVALS / "clean")
+    check("clean: no dependency findings on clean controls", not clean_deps,
+          f"{len(clean_deps)} false positive(s)")
 
     # --- summary ---------------------------------------------------------
     passed = sum(1 for _, ok, _ in cases if ok)

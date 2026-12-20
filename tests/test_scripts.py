@@ -30,6 +30,12 @@ scan_memory = load("scan_memory_safety",
 audit_workflows = load(
     "audit_workflows",
     "skills/ci-supply-chain-hardening/scripts/audit_workflows.py")
+scan_secrets = load("scan_secrets",
+                    "skills/secret-scanner/scripts/scan_secrets.py")
+scan_dependencies = load(
+    "scan_dependencies",
+    "skills/dependency-audit/scripts/scan_dependencies.py")
+run_all = load("run_all", "tools/run_all.py")
 
 
 def write(tmp: str, name: str, content: str) -> Path:
@@ -205,6 +211,101 @@ class TestAuditWorkflows(unittest.TestCase):
             self.assertEqual(
                 [f for f in findings if f["severity"] in ("high", "medium")],
                 [])
+
+
+class TestScanSecrets(unittest.TestCase):
+    def test_detects_and_redacts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write(tmp, "config.py",
+                  'AWS = "AKIAZZZZZZZZZZZZZZZZ"\n'
+                  'api_key = "kX9$mQ2!vR7#zL4&pW8@nB3"\n')
+            findings = scan_secrets.scan(Path(tmp))
+            rules = {f["rule"] for f in findings}
+            self.assertIn("secrets/aws-access-key", rules)
+            self.assertIn("secrets/hardcoded-secret", rules)
+            for f in findings:
+                self.assertIn("[redacted", f["evidence"])
+                self.assertNotIn("AKIAZZZZ", f["evidence"])
+
+    def test_placeholders_and_env_not_flagged(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write(tmp, "config.py",
+                  'import os\n'
+                  'api_key = os.environ["API_KEY"]\n'
+                  'password = "your-password-here"\n'
+                  'secret = "xxxxxxxxxxxxxxxx"\n')
+            self.assertEqual(scan_secrets.scan(Path(tmp)), [])
+
+    def test_entropy(self):
+        self.assertLess(scan_secrets.entropy("aaaaaaaa"), 1.0)
+        self.assertGreater(scan_secrets.entropy("kX9$mQ2!vR7#zL4"), 3.5)
+
+
+class TestScanDependencies(unittest.TestCase):
+    def test_package_json_risks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write(tmp, "package.json",
+                  '{"dependencies": {"a": "*", "b": "^1.0.0",'
+                  ' "c": "git+https://github.com/x/y.git", "d": "1.2.3"}}')
+            rules = {f["rule"] for f in scan_dependencies.scan(Path(tmp))}
+            self.assertIn("deps/wildcard-version", rules)
+            self.assertIn("deps/unpinned-version", rules)
+            self.assertIn("deps/url-dependency", rules)
+            self.assertIn("deps/missing-lockfile", rules)
+
+    def test_lockfile_silences_missing_lockfile(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write(tmp, "package.json", '{"dependencies": {"d": "1.2.3"}}')
+            write(tmp, "package-lock.json", "{}")
+            self.assertEqual(scan_dependencies.scan(Path(tmp)), [])
+
+    def test_requirements_and_cargo_and_go(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write(tmp, "requirements.txt", "requests\ndjango==4.2.1\n")
+            write(tmp, "Cargo.toml",
+                  '[dependencies]\nwild = "*"\n'
+                  'forked = { git = "https://github.com/x/y" }\n')
+            write(tmp, "go.mod",
+                  "module example.com/x\n\nreplace example.com/y => ../y\n")
+            rules = {f["rule"] for f in scan_dependencies.scan(Path(tmp))}
+            self.assertIn("deps/unpinned-version", rules)
+            self.assertIn("deps/no-hash-pin", rules)
+            self.assertIn("deps/wildcard-version", rules)
+            self.assertIn("deps/go-replace", rules)
+
+
+class TestRunAll(unittest.TestCase):
+    def test_normalize_crypto_finding(self):
+        f = run_all.normalize("crypto", {
+            "file": "a.py", "line": 2, "algorithm": "RSA",
+            "classification": "quantum-vulnerable", "severity": "high",
+            "guidance": "migrate", "evidence": "RSA.generate(2048)"})
+        self.assertEqual(f["rule"], "crypto/rsa")
+        self.assertEqual(f["severity"], "high")
+        self.assertIn("RSA", f["title"])
+
+    def test_html_escapes_evidence(self):
+        report = {"root": "<x>", "summary": {
+                      "total": 1, "by_severity": {"high": 1, "medium": 0,
+                                                   "info": 0},
+                      "by_tool": {"secrets": 1}},
+                  "findings": [{"tool": "secrets", "rule": "secrets/x",
+                                "file": "a.py", "line": 1,
+                                "severity": "high",
+                                "title": "<script>alert(1)</script>",
+                                "guidance": "g", "evidence": "<b>e</b>"}],
+                  "errors": []}
+        page = run_all.to_html(report)
+        self.assertNotIn("<script>alert(1)</script>", page)
+        self.assertIn("&lt;script&gt;", page)
+
+    def test_aggregate_only_subset(self):
+        report = run_all.run_scanners(
+            ROOT / "evals/vulnerable/leaked-secrets", ["secrets"])
+        self.assertGreaterEqual(report["summary"]["total"], 5)
+        self.assertEqual(report["errors"], [])
+        self.assertTrue(all(f["tool"] == "secrets"
+                            for f in report["findings"]))
 
 
 if __name__ == "__main__":
