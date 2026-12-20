@@ -291,7 +291,7 @@ MCP sample.
 | --- | --- |
 | [mcp-keepalive](https://github.com/raghavkhandal72-coder/mcp-keepalive) | MCP proxy that survives server crashes: restart + session rehydration + request replay |
 | **cybersec-agent-skills** (this repo) | Security audit skills with executable scanners, SARIF + CBOM output |
-| [pqc-ast](https://github.com/raghavkhandal72-coder/pqc-ast) | Tree-sitter source scanner for quantum-vulnerable crypto (Rust/Python/JS/Go) |
+| [pqc-ast](https://github.com/raghavkhandal72-coder/pqc-ast) | Tree-sitter source scanner for quantum-vulnerable crypto in 10 languages (Rust, Python, JS/TS, Go, Java, C#, C/C++, Swift) |
 | [agent-security-suite](https://github.com/raghavkhandal72-coder/agent-security-suite) | `mcp-lock`, `pii-shield`, `env-ghost`, `slop-guard` — local guardrails for AI agents |
 
 ## Docs & examples
