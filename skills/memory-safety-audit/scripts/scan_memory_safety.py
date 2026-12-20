@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Memory-safety audit heuristics for C/C++ and Rust: dangerous libc
-functions, unbounded copies, format-string shapes, possible
-use-after-free, and Rust `unsafe` surface. JSON or SARIF 2.1.0 output.
+"""Memory-safety audit heuristics for C/C++, Rust, and Swift: dangerous
+libc functions, unbounded copies, format-string shapes, possible
+use-after-free, Rust `unsafe` surface, and Swift unsafe pointers /
+force-unwrap crash shapes (.swift files only). JSON or SARIF 2.1.0 output.
 Stdlib only, Python 3.10+.
 
 Lexical heuristics to focus a human/agent review — not a substitute
@@ -17,6 +18,7 @@ from pathlib import Path
 
 C_EXTS = {".c", ".h", ".cpp", ".cc", ".cxx", ".hpp", ".hh"}
 RUST_EXTS = {".rs"}
+SWIFT_EXTS = {".swift"}
 SKIP_DIRS = {".git", "node_modules", "target", "vendor", "build"}
 MAX_BYTES = 2_000_000
 
@@ -71,8 +73,37 @@ RUST_RULES = [
     ("memory/rust-ffi", r"extern\s+\"C\"|#\[no_mangle\]", "info", "FFI boundary",
      "Validate pointers/lengths at the FFI boundary; never unwind across it."),
 ]
+
+SWIFT_RULES = [
+    ("memory/swift-unsafe-pointer",
+     r"\bUnsafe(?:Mutable)?(?:Raw)?(?:Buffer)?Pointer\b|\bUnsafeMutableRawBufferPointer\b",
+     "medium", "Swift unsafe pointer",
+     "Unsafe pointers bypass Swift memory safety: verify bounds, alignment, "
+     "initialization and lifetime; prefer Array/Data/span-style safe APIs."),
+    ("memory/swift-with-unsafe-bytes", r"\bwithUnsafe(?:Mutable)?Bytes\b",
+     "info", "withUnsafeBytes (verify pointer does not escape)",
+     "The buffer pointer is only valid inside the closure. Never store or "
+     "return it, and verify the byte count before reading."),
+    ("memory/swift-force-unwrap",
+     r"(?:[A-Za-z_]\w*|\]|\))(?<!as)(?<!try)!(?![=])",
+     "info", "Force unwrap (crash on nil; verify context)",
+     "Force unwrap traps on nil — a DoS/crash risk on untrusted or "
+     "security-path input. Prefer guard let / if let / ?? with a safe default. "
+     "Context matters: a proven-non-nil literal is fine."),
+    ("memory/swift-force-cast-try", r"\bas!\s|\btry!\s",
+     "info", "Force cast / force try (crash on mismatch; verify context)",
+     "as!/try! trap on type or error mismatch. Prefer as?/do-catch on "
+     "untrusted or security-path input."),
+    ("memory/swift-unmanaged-unretained", r"\bpassUnretained\b|\.takeUnretainedValue\(\)",
+     "medium", "Unmanaged passUnretained (use-after-free risk)",
+     "passUnretained does not retain: the object can be deallocated while "
+     "the pointer is in use. Prefer passRetained with balanced release, "
+     "or document the lifetime guarantee."),
+]
+
 COMPILED_C = [(r, re.compile(p), s, t, g) for r, p, s, t, g in C_RULES]
 COMPILED_RUST = [(r, re.compile(p), s, t, g) for r, p, s, t, g in RUST_RULES]
+COMPILED_SWIFT = [(r, re.compile(p), s, t, g) for r, p, s, t, g in SWIFT_RULES]
 FREE_RE = re.compile(r"\bfree\s*\(\s*([a-zA-Z_]\w*)\s*\)")
 
 
@@ -83,7 +114,7 @@ def iter_files(root: Path):
     for path in sorted(root.rglob("*")):
         if any(part in SKIP_DIRS for part in path.parts):
             continue
-        if path.is_file() and path.suffix.lower() in C_EXTS | RUST_EXTS:
+        if path.is_file() and path.suffix.lower() in C_EXTS | RUST_EXTS | SWIFT_EXTS:
             yield path
 
 
@@ -94,7 +125,9 @@ def scan_file(path: Path, rel: str) -> list[dict]:
         lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
     except OSError:
         return []
-    rules = COMPILED_RUST if path.suffix.lower() in RUST_EXTS else COMPILED_C
+    suffix = path.suffix.lower()
+    rules = (COMPILED_RUST if suffix in RUST_EXTS
+             else COMPILED_SWIFT if suffix in SWIFT_EXTS else COMPILED_C)
     findings = []
     freed: dict[str, int] = {}
     for lineno, line in enumerate(lines, 1):
@@ -108,6 +141,8 @@ def scan_file(path: Path, rel: str) -> list[dict]:
                     "severity": severity, "title": title,
                     "guidance": guidance, "evidence": stripped[:200],
                 })
+        if suffix in SWIFT_EXTS or suffix in RUST_EXTS:
+            continue
         # Crude use-after-free: a freed variable named again later in the
         # same file without an intervening reassignment on that line.
         for var, freed_line in list(freed.items()):

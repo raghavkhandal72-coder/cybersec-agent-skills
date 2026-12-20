@@ -1,6 +1,6 @@
 ---
 name: pqc-migration
-description: Audit a codebase for quantum-vulnerable and weak cryptography (RSA, ECDSA, ECDH, X25519-only, DSA, DH, SHA-1, MD5, DES, RC4), build a crypto inventory / CycloneDX 1.6 CBOM, emit SARIF for GitHub Code Scanning, and plan migration to NIST post-quantum standards (ML-KEM hybrid key exchange, ML-DSA signatures). Use for PQC readiness, crypto-agility, harvest-now-decrypt-later risk, or CBOM requests in any language (Python, JS/TS, Rust, Go, Java, C/C++).
+description: Audit a codebase for quantum-vulnerable and weak cryptography (RSA, ECDSA, ECDH, X25519-only, DSA, DH, SHA-1, MD5, DES, RC4), build a crypto inventory / CycloneDX 1.6 CBOM, emit SARIF for GitHub Code Scanning, and plan migration to NIST post-quantum standards (ML-KEM hybrid key exchange, ML-DSA signatures). Use for PQC readiness, crypto-agility, harvest-now-decrypt-later risk, or CBOM requests in any language (Python, JS/TS, Rust, Go, Java, C/C++, Swift/Apple CryptoKit, CommonCrypto, Security.framework).
 ---
 
 # PQC Migration & Crypto Inventory

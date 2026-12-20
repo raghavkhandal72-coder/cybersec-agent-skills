@@ -84,6 +84,35 @@ RULES: list[tuple[str, str, str, str, str]] = [
      "key-derivation", "Memory-hard password hashing; keep parameters current."),
 ]
 COMPILED = [(re.compile(p, re.IGNORECASE), *rest) for p, *rest in RULES]
+
+# Apple-platform rules: applied only to .swift files (see scan()).
+# (regex, algorithm, classification, primitive, guidance)
+APPLE_RULES: list[tuple[str, str, str, str, str]] = [
+    (r"\bCC_MD5\b|\bInsecure\.MD5\b", "MD5", "weak", "hash",
+     "Collision-broken (CommonCrypto/CryptoKit Insecure). Use SHA-256+ "
+     "(CryptoKit SHA256) or stronger."),
+    (r"\bCC_SHA1\b|\bInsecure\.SHA1\b", "SHA-1", "weak", "hash",
+     "Collision-broken (CommonCrypto/CryptoKit Insecure). Use SHA-256+."),
+    (r"\bkCCAlgorithm(?:DES|3DES|RC4)\b", "DES/3DES", "weak", "block-cipher",
+     "CommonCrypto DES/3DES/RC4 is broken/weak. Use AES-256-GCM "
+     "(CryptoKit AES.GCM) or ChaCha20-Poly1305."),
+    (r"SecKeyCreateRandomKey|kSecAttrKeyTypeRSA", "RSA",
+     "quantum-vulnerable", "public-key-encryption",
+     "Security.framework RSA is broken by Shor. Migrate key exchange to "
+     "hybrid X25519+ML-KEM and signatures to ML-DSA when Apple APIs allow."),
+    (r"kSecAttrKeyTypeEC(?:SECPrimeRandom)?", "ECDSA",
+     "quantum-vulnerable", "signature",
+     "Security.framework EC keys are broken by Shor. Plan ML-DSA migration."),
+    (r"\bCurve25519\b", "X25519", "quantum-vulnerable", "key-agreement",
+     "CryptoKit Curve25519 is classical-only: quantum-vulnerable. Keep only "
+     "as the classical half of a hybrid X25519+ML-KEM exchange."),
+    (r"\bP256\b|\bP384\b|\bP521\b", "NIST elliptic curve",
+     "quantum-vulnerable", "key-agreement",
+     "CryptoKit NIST curves are broken by Shor. Plan hybrid X25519+ML-KEM "
+     "key exchange and ML-DSA signatures."),
+]
+COMPILED_APPLE = [(re.compile(p, re.IGNORECASE), *rest) for p, *rest in APPLE_RULES]
+
 SEVERITY = {"quantum-vulnerable": "high", "weak": "medium", "ok": "info"}
 
 
@@ -113,7 +142,8 @@ def scan(root: Path) -> list[dict]:
         except ValueError:
             rel = str(path)
         for lineno, line in enumerate(lines, 1):
-            for regex, algorithm, classification, primitive, guidance in COMPILED:
+            rules = COMPILED + COMPILED_APPLE if path.suffix.lower() == ".swift" else COMPILED
+            for regex, algorithm, classification, primitive, guidance in rules:
                 if not regex.search(line):
                     continue
                 key = (rel, lineno, algorithm)

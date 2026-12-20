@@ -186,6 +186,58 @@ class TestMemorySafety(unittest.TestCase):
             self.assertIn("memory/rust-transmute", rules)
 
 
+class TestSwiftRules(unittest.TestCase):
+    def test_swift_memory_rules(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write(tmp, "Unsafe.swift",
+                  "let p = UnsafeMutableRawBufferPointer.allocate(byteCount: 8, alignment: 8)\n"
+                  "let v = maybe!\n"
+                  "let f = x as! NSString\n"
+                  "let u = Unmanaged.passUnretained(f)\n"
+                  "data.withUnsafeBytes { print($0.count) }\n")
+            write(tmp, "Clean.swift",
+                  "func g(_ s: String?) -> String { guard let s else { return \"\" }; return s }\n"
+                  "let ok = a != b\n")
+            write(tmp, "not_swift.py", "x = UnsafePointer\n")
+            findings = scan_memory.scan(Path(tmp))
+            rules = {f["rule"] for f in findings}
+            self.assertIn("memory/swift-unsafe-pointer", rules)
+            self.assertIn("memory/swift-force-unwrap", rules)
+            self.assertIn("memory/swift-force-cast-try", rules)
+            self.assertIn("memory/swift-unmanaged-unretained", rules)
+            self.assertIn("memory/swift-with-unsafe-bytes", rules)
+            self.assertFalse([f for f in findings
+                              if f["file"] in ("Clean.swift", "not_swift.py")])
+
+    def test_apple_crypto_rules(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write(tmp, "Crypto.swift",
+                  "CC_MD5(data, len, &digest)\n"
+                  "let a = kCCAlgorithmDES\n"
+                  "let attrs = [kSecAttrKeyType: kSecAttrKeyTypeRSA]\n"
+                  "let k = SecKeyCreateRandomKey(attrs as CFDictionary, nil)\n"
+                  "let x = Curve25519.KeyAgreement.PrivateKey()\n"
+                  "let p = P256.Signing.PrivateKey()\n"
+                  "let w = Insecure.SHA1.hash(data: data)\n")
+            write(tmp, "Clean.swift",
+                  "let h = SHA256.hash(data: data)\n")
+            findings = scan_crypto.scan(Path(tmp))
+            by_algo = {(f["algorithm"], f["file"]): f["classification"]
+                       for f in findings}
+            self.assertEqual(by_algo[("MD5", "Crypto.swift")], "weak")
+            self.assertEqual(by_algo[("DES/3DES", "Crypto.swift")], "weak")
+            self.assertEqual(by_algo[("RSA", "Crypto.swift")],
+                             "quantum-vulnerable")
+            self.assertEqual(by_algo[("X25519", "Crypto.swift")],
+                             "quantum-vulnerable")
+            self.assertEqual(
+                by_algo[("NIST elliptic curve", "Crypto.swift")],
+                "quantum-vulnerable")
+            self.assertFalse([f for f in findings
+                              if f["file"] == "Clean.swift"
+                              and f["classification"] != "ok"])
+
+
 class TestAuditWorkflows(unittest.TestCase):
     def test_unpinned_and_injection(self):
         with tempfile.TemporaryDirectory() as tmp:
