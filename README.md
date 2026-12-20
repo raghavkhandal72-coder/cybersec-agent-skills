@@ -12,7 +12,7 @@
 [![SARIF 2.1.0](https://img.shields.io/badge/output-SARIF%202.1.0-orange.svg)](https://sarifweb.azurewebsites.net/)
 [![CycloneDX 1.6 CBOM](https://img.shields.io/badge/output-CycloneDX%201.6%20CBOM-orange.svg)](https://cyclonedx.org/)
 
-*56/56 eval cases passing · 25 unit tests · zero dependencies (Python stdlib only)*
+*67/67 eval cases passing · 27 unit tests · zero dependencies (Python stdlib only)*
 
 </div>
 
@@ -48,7 +48,7 @@ languages enterprise tooling already reads: **SARIF 2.1.0** (GitHub Security
 | [`mcp-security`](skills/mcp-security/SKILL.md) | Audit MCP servers for tool poisoning, rug-pulls, SSRF, shell exec; pin tool hashes in `mcp.lock` | `scan_mcp.py`, `hash_tools.py` |
 | [`bug-bounty`](skills/bug-bounty/SKILL.md) | HackerOne/Bugcrowd-ready reports, CVSS scoring, Nuclei template guidance | `cvss.py` |
 | [`finops-killer`](skills/finops-killer/SKILL.md) | Cloud + LLM cost-leak audit for Terraform/Docker/code | `scan_finops.py` |
-| [`memory-safety-audit`](skills/memory-safety-audit/SKILL.md) | C/C++ dangerous functions & use-after-free shapes; Rust `unsafe` surface | `scan_memory_safety.py` |
+| [`memory-safety-audit`](skills/memory-safety-audit/SKILL.md) | C/C++ dangerous functions & use-after-free shapes; Rust `unsafe` surface; Swift unsafe pointers & force-unwrap | `scan_memory_safety.py` |
 | [`ci-supply-chain-hardening`](skills/ci-supply-chain-hardening/SKILL.md) | GitHub Actions: SHA pinning, least-privilege permissions, script injection | `audit_workflows.py` |
 | [`secret-scanner`](skills/secret-scanner/SKILL.md) | Leaked credentials: AWS/GitHub/Slack/Stripe tokens, private keys, hardcoded secrets — evidence always redacted | `scan_secrets.py` |
 | [`dependency-audit`](skills/dependency-audit/SKILL.md) | Manifest supply-chain hygiene: wildcard/unpinned versions, git/URL deps, missing lockfiles (npm/pip/Cargo/Go) | `scan_dependencies.py` |
@@ -174,19 +174,19 @@ expected detections. Latest measured run:
 
 | Eval group | Cases | Result |
 | --- | --- | --- |
-| pqc-migration (RSA×4 languages, ECDSA, X25519, SHA-1, MD5, CBOM, SARIF) | 10 | 10/10 pass |
+| pqc-migration (RSA×4 languages, ECDSA, X25519, SHA-1, MD5, CBOM, SARIF, Apple/Swift crypto) | 15 | 15/15 pass |
 | mcp-security (poisoning, shell, SSRF, secrets, lock/verify/rug-pull) | 7 | 7/7 pass |
 | ci-supply-chain (unpinned, write-all, injection, curl\|bash) | 4 | 4/4 pass |
 | finops-killer (NAT, gp2, instance, provisioned, LLM model, max_tokens) | 6 | 6/6 pass |
-| memory-safety (gets, strcpy, format string, UAF, unsafe, transmute) | 6 | 6/6 pass |
+| memory-safety (gets, strcpy, format string, UAF, unsafe, transmute, Swift unsafe/force-unwrap) | 10 | 10/10 pass |
 | bug-bounty CVSS (v3.1 = 9.8, v3.1 = 10.0, v4.0 labelled approx.) | 3 | 3/3 pass |
 | secret-scanner (AWS, GitHub, Stripe, hardcoded, DSN, redaction) | 6 | 6/6 pass |
 | dependency-audit (wildcard, git dep, unpinned, lockfile, editable) | 5 | 5/5 pass |
 | unified runner (aggregate, SARIF, HTML, --fail-on gate) | 4 | 4/4 pass |
-| Clean controls (false positives) | 5 | 5/5 pass, 0 false positives |
-| **Total** | **56** | **56/56 pass** |
+| Clean controls (false positives, incl. clean Swift) | 7 | 7/7 pass, 0 false positives |
+| **Total** | **67** | **67/67 pass** |
 
-Unit tests: `python3 -m unittest discover -s tests` — **25 tests, all
+Unit tests: `python3 -m unittest discover -s tests` — **27 tests, all
 passing**, in CI across Linux/macOS/Windows × Python 3.10/3.12. These
 numbers measure detection on the bundled samples only — see limitations.
 
@@ -197,7 +197,7 @@ numbers measure detection on the bundled samples only — see limitations.
 | Findings | Model's best guess | Scanner output with `file:line` evidence |
 | Reproducibility | Varies per run/model | Deterministic scripts, same input → same output |
 | Machine-readable output | Markdown prose | SARIF 2.1.0 + CycloneDX 1.6 CBOM |
-| Proof it works | README claims | `evals/` you can run: 56/56, 0 false positives on clean controls |
+| Proof it works | README claims | `evals/` you can run: 67/67, 0 false positives on clean controls |
 | Dependencies | Varies | Python 3.10+ stdlib only |
 
 ## Threat model & non-goals

@@ -1,6 +1,6 @@
 ---
 name: memory-safety-audit
-description: Audit C/C++ codebases for buffer overflows, use-after-free, format-string bugs, and dangerous libc functions (gets, strcpy, sprintf), and Rust codebases for unsafe blocks, transmute, raw pointers, and unchecked operations, with SARIF output and safe-alternative fixes. Use for memory-safety review, unsafe-code audit, or hardening native code.
+description: Audit C/C++ codebases for buffer overflows, use-after-free, format-string bugs, and dangerous libc functions (gets, strcpy, sprintf), Rust codebases for unsafe blocks, transmute, raw pointers, and unchecked operations, and Swift code for unsafe pointers, withUnsafeBytes escape risk, force unwrap/cast/try, and Unmanaged.passUnretained, with SARIF output and safe-alternative fixes. Use for memory-safety review, unsafe-code audit, or hardening native code.
 ---
 
 # Memory Safety Audit

@@ -134,6 +134,33 @@ def main() -> int:
           has(mem, rule="memory/rust-unsafe-block"))
     check("memory: Rust transmute", has(mem, rule="memory/rust-transmute"))
 
+    mem_swift = findings(
+        SKILLS / "memory-safety-audit/scripts/scan_memory_safety.py",
+        EVALS / "vulnerable/swift-unsafe")
+    check("memory: Swift unsafe pointer",
+          has(mem_swift, rule="memory/swift-unsafe-pointer"))
+    check("memory: Swift force unwrap",
+          has(mem_swift, rule="memory/swift-force-unwrap"))
+    check("memory: Swift force cast/try",
+          has(mem_swift, rule="memory/swift-force-cast-try"))
+    check("memory: Swift Unmanaged passUnretained",
+          has(mem_swift, rule="memory/swift-unmanaged-unretained"))
+    swift_crypto = findings(SKILLS / "pqc-migration/scripts/scan_crypto.py",
+                            EVALS / "vulnerable/swift-crypto")
+    check("pqc: CommonCrypto CC_MD5 weak",
+          has(swift_crypto, algorithm="MD5", classification="weak"))
+    check("pqc: CommonCrypto DES weak",
+          has(swift_crypto, algorithm="DES/3DES", classification="weak"))
+    check("pqc: Security.framework RSA",
+          has(swift_crypto, algorithm="RSA",
+              classification="quantum-vulnerable"))
+    check("pqc: CryptoKit Curve25519 quantum-vulnerable",
+          has(swift_crypto, algorithm="X25519",
+              classification="quantum-vulnerable"))
+    check("pqc: CryptoKit P256 quantum-vulnerable",
+          has(swift_crypto, algorithm="NIST elliptic curve",
+              classification="quantum-vulnerable"))
+
     # --- bug-bounty / CVSS ---------------------------------------------
     cvss = SKILLS / "bug-bounty/scripts/cvss.py"
     proc = run_script(cvss, "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H")
@@ -214,6 +241,18 @@ def main() -> int:
           f"{len(clean_mcp)} false positive(s)")
 
 
+    clean_swift_mem = findings(
+        SKILLS / "memory-safety-audit/scripts/scan_memory_safety.py",
+        EVALS / "clean/clean_app.swift")
+    check("clean: no Swift memory findings on clean app",
+          not clean_swift_mem, f"{len(clean_swift_mem)} false positive(s)")
+    clean_swift_crypto = findings(
+        SKILLS / "pqc-migration/scripts/scan_crypto.py",
+        EVALS / "clean/clean_app.swift")
+    bad_swift = [f for f in clean_swift_crypto
+                 if f["classification"] != "ok"]
+    check("clean: no vulnerable/weak Swift crypto false positives",
+          not bad_swift, f"{len(bad_swift)} false positive(s)")
     clean_secrets = findings(SKILLS / "secret-scanner/scripts/scan_secrets.py",
                              EVALS / "clean")
     check("clean: no secret findings on clean controls", not clean_secrets,

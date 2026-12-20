@@ -7,6 +7,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- Swift security rules: `memory-safety-audit` now scans `.swift` for
+  unsafe pointers, `withUnsafeBytes` escape risk, force unwrap/cast/try
+  (info, context-noted), and `Unmanaged.passUnretained`;
+  `pqc-migration` adds Apple checks (CommonCrypto `CC_MD5`/`CC_SHA1`/
+  `kCCAlgorithmDES|RC4`, Security.framework RSA/EC keys, CryptoKit
+  Curve25519/P256, `Insecure.MD5/SHA1`). Vulnerable + clean Swift eval
+  fixtures; evals 56 → 67, unit tests 25 → 27, 0 clean false positives.
 - Two new skills (eight total): `secret-scanner` (leaked AWS/GitHub/
   Slack/Stripe tokens, private keys, hardcoded high-entropy secrets,
   DB connection strings; evidence always redacted) and
