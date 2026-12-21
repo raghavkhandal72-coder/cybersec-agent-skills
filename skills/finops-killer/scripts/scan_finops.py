@@ -113,7 +113,7 @@ def scan(root: Path) -> list[dict]:
             text = path.read_text(encoding="utf-8", errors="ignore")
         except OSError:
             continue
-        rel = str(path.relative_to(root)) if root.is_dir() else path.name
+        rel = path.relative_to(root).as_posix() if root.is_dir() else path.name
         lines = text.splitlines()
         # LLM-in-loop only matters if the file actually calls an LLM.
         has_llm = bool(re.search(

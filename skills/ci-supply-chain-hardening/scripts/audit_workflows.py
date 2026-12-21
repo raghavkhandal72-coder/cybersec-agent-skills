@@ -161,9 +161,9 @@ def scan(root: Path) -> list[dict]:
     findings = []
     for path in workflow_files(root):
         try:
-            rel = str(path.relative_to(root)) if root.is_dir() else path.name
+            rel = path.relative_to(root).as_posix() if root.is_dir() else path.name
         except ValueError:
-            rel = str(path)
+            rel = path.as_posix()
         findings.extend(audit_file(path, rel))
     return findings
 

@@ -138,9 +138,9 @@ def scan(root: Path) -> list[dict]:
         except OSError:
             continue
         try:
-            rel = str(path.relative_to(root)) if root.is_dir() else path.name
+            rel = path.relative_to(root).as_posix() if root.is_dir() else path.name
         except ValueError:
-            rel = str(path)
+            rel = path.as_posix()
         for lineno, line in enumerate(lines, 1):
             rules = COMPILED + COMPILED_APPLE if path.suffix.lower() == ".swift" else COMPILED
             for regex, algorithm, classification, primitive, guidance in rules:

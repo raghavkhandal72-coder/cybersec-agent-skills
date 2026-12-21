@@ -180,7 +180,7 @@ def scan(root: Path) -> list[dict]:
                                    errors="ignore").splitlines()
         except OSError:
             continue
-        rel = str(path.relative_to(root)) if root.is_dir() else path.name
+        rel = path.relative_to(root).as_posix() if root.is_dir() else path.name
         for idx, line in enumerate(lines, start=1):
             for rule, severity, title, guidance, rx in RULES:
                 if rx.search(line):

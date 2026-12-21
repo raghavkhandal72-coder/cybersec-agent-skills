@@ -20,9 +20,12 @@ SKILLS = ROOT / "skills"
 
 
 def run_script(script: Path, *args: str) -> subprocess.CompletedProcess:
+    # Explicit UTF-8: on Windows the default locale codec (cp1252) cannot
+    # decode/encode emoji in reports and crashed the runner checks.
     return subprocess.run(
         [sys.executable, str(script), *args],
-        capture_output=True, text=True, timeout=60,
+        capture_output=True, text=True, encoding="utf-8",
+        errors="replace", timeout=60,
     )
 
 
@@ -34,7 +37,11 @@ def findings(script: Path, target: Path) -> list[dict]:
 
 
 def has(findings_list: list[dict], **match: str) -> bool:
-    return any(all(str(f.get(k, "")) == v for k, v in match.items())
+    # Normalize path separators so file="a/b.py" matches on Windows too.
+    def norm(value: object) -> str:
+        return str(value).replace("\\", "/")
+    return any(all(norm(f.get(k, "")) == norm(v)
+                   for k, v in match.items())
                for f in findings_list)
 
 
@@ -261,6 +268,23 @@ def main() -> int:
           report["summary"]["by_tool"].get("injection", 0) >= 10
           and not report["errors"])
 
+    # --- taint-guard ------------------------------------------------------
+    taint = findings(
+        SKILLS / "taint-guard/scripts/scan_taint.py",
+        EVALS / "vulnerable/taint-flow")
+    for label, rule in [
+            ("web content to shell exec", "taint/shell-exec"),
+            ("email body to file write", "taint/file-write"),
+            ("pdf text to git push", "taint/git-push")]:
+        check(f"taint: {label}", has(taint, rule=rule))
+    proc = run_script(ROOT / "tools/run_all.py",
+                      str(EVALS / "vulnerable/taint-flow"),
+                      "--only", "taint")
+    report = json.loads(proc.stdout)
+    check("runner: --only taint aggregates taint findings",
+          report["summary"]["by_tool"].get("taint", 0) >= 3
+          and not report["errors"])
+
 
     # --- unified runner ---------------------------------------------------
     proc = run_script(ROOT / "tools/run_all.py",
@@ -344,6 +368,13 @@ def main() -> int:
     check("clean: no injection findings on clean prompt",
           not clean_injection,
           f"{len(clean_injection)} false positive(s)")
+
+    clean_taint = findings(
+        SKILLS / "taint-guard/scripts/scan_taint.py",
+        EVALS / "clean/clean_taint.py")
+    check("clean: no taint findings on sanitized flow",
+          not clean_taint,
+          f"{len(clean_taint)} false positive(s)")
 
     # --- summary ---------------------------------------------------------
     passed = sum(1 for _, ok, _ in cases if ok)

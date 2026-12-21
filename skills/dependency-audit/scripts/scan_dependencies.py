@@ -205,7 +205,7 @@ def scan(root: Path) -> list[dict]:
                  if p.is_file()
                  and not any(part in SKIP_DIRS for part in p.parts)]
     for path in paths:
-        rel = str(path.relative_to(root)) if root.is_dir() else path.name
+        rel = path.relative_to(root).as_posix() if root.is_dir() else path.name
         if path.name in SCANNERS:
             findings.extend(SCANNERS[path.name](path, rel))
         elif re.fullmatch(r"requirements.*\.txt", path.name):

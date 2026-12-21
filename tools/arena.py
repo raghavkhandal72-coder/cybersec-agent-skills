@@ -273,6 +273,12 @@ def format_final(report: dict) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Emoji scoreboard vs Windows legacy code pages: force UTF-8.
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError, OSError):
+            pass
     parser = argparse.ArgumentParser(
         description="Deterministic red-vs-blue prompt-injection arena "
                     "(local simulation, no external AI/network).")

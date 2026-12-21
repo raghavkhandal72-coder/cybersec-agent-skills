@@ -169,7 +169,7 @@ def scan_file(path: Path, rel: str) -> list[dict]:
 def scan(root: Path) -> list[dict]:
     findings = []
     for path in iter_files(root):
-        rel = str(path.relative_to(root)) if root.is_dir() else path.name
+        rel = path.relative_to(root).as_posix() if root.is_dir() else path.name
         findings.extend(scan_file(path, rel))
     return findings
 

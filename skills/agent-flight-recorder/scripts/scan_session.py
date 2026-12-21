@@ -154,7 +154,7 @@ def scan(root: Path, allow_hosts: set[str] | None = None) -> list[dict]:
                 encoding="utf-8", errors="ignore").splitlines()
         except OSError:
             continue
-        rel = str(path.relative_to(root)) if root.is_dir() else path.name
+        rel = path.relative_to(root).as_posix() if root.is_dir() else path.name
         approved_seen = False
         tool_signatures: Counter = Counter()
         loop_reported: set[str] = set()

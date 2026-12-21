@@ -46,6 +46,7 @@ SCANNERS = {
     "llm-cost": "skills/llm-cost-xray/scripts/scan_llm_cost.py",
     "flight": "skills/agent-flight-recorder/scripts/scan_session.py",
     "injection": "skills/prompt-injection-guard/scripts/scan_prompt_injection.py",
+    "taint": "skills/taint-guard/scripts/scan_taint.py",
 }
 SEVERITY_RANK = {"info": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
 
@@ -58,7 +59,9 @@ def normalize(tool: str, finding: dict) -> dict:
         "tool": tool,
         "rule": finding.get("rule")
                 or f"{tool}/{str(finding.get('algorithm', 'finding')).lower()}",
-        "file": finding.get("file", ""),
+        # POSIX separators on every OS (Windows scanners/paths use "\\";
+        # SARIF URIs and report consumers expect "/").
+        "file": str(finding.get("file", "")).replace("\\", "/"),
         "line": finding.get("line", 1),
         "severity": severity,
         "title": finding.get("title")
@@ -76,7 +79,8 @@ def run_scanners(target: Path, only: list[str] | None) -> dict:
             continue
         proc = subprocess.run(
             [sys.executable, str(ROOT / rel), str(target)],
-            capture_output=True, text=True, timeout=300)
+            capture_output=True, text=True, encoding="utf-8",
+            errors="replace", timeout=300)
         if proc.returncode != 0:
             errors.append({"tool": name,
                            "error": (proc.stderr or proc.stdout)[:500]})
@@ -144,6 +148,7 @@ SKILL_LABELS = {
     "deps": "dependency-audit", "llm-cost": "llm-cost-xray",
     "flight": "agent-flight-recorder",
     "injection": "prompt-injection-guard",
+    "taint": "taint-guard",
 }
 ECOSYSTEM = [
     ("cybersec-agent-skills",
@@ -316,6 +321,14 @@ def friendly_summary(report: dict, threshold: str) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Windows consoles/pipes default to a legacy code page (cp1252) that
+    # cannot encode the emoji in HTML reports / friendly summaries and
+    # crashed with UnicodeEncodeError. Force UTF-8 where supported.
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError, OSError):
+            pass
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("path", nargs="?", default=".")
     parser.add_argument("--format", choices=["json", "sarif", "html"],

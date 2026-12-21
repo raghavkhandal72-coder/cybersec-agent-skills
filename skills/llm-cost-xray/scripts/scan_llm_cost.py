@@ -113,7 +113,7 @@ def scan(root: Path) -> list[dict]:
             continue
         if not CALL_RE.search(text):
             continue
-        rel = str(path.relative_to(root)) if root.is_dir() else path.name
+        rel = path.relative_to(root).as_posix() if root.is_dir() else path.name
         lines = text.splitlines()
         has_cache = bool(CACHE_RE.search(text))
         has_retry = bool(RETRY_RE.search(text))
