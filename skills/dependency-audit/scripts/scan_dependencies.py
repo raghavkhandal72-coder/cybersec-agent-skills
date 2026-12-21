@@ -208,7 +208,7 @@ def scan(root: Path) -> list[dict]:
         rel = path.relative_to(root).as_posix() if root.is_dir() else path.name
         if path.name in SCANNERS:
             findings.extend(SCANNERS[path.name](path, rel))
-        elif re.fullmatch(r"requirements.*\.txt", path.name):
+        elif re.fullmatch(r"requirements.*\.(txt|fixture)", path.name):
             findings.extend(scan_requirements(path, rel))
     return findings
 
