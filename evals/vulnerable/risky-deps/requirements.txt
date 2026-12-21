@@ -1,4 +1,0 @@
-requests
-flask>=2.0
-django==4.2.1
--e git+https://github.com/example/pkg.git#egg=pkg
