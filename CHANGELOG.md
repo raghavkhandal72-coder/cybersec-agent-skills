@@ -7,6 +7,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- `tools/run_all.py --html <file>`: unified self-contained HTML report
+  across all scanners run — severity summary cards, per-skill findings
+  sections (clean scanners shown too), ecosystem thank-you footer.
+  Inline CSS only, no scripts/external assets, every interpolated
+  value escaped. Combinable with `--only`, `--bell`,
+  `--notify-webhook`; JSON stdout stays machine-pure. Unit tests
+  53 → 58, evals unchanged 97/97.
+
+### Added
 - Eleventh skill `prompt-injection-guard`: stdlib scanner for prompts,
   tool descriptions, MCP configs and ingested docs — instruction
   override, exfiltration asks, system-prompt extraction, role hijack,

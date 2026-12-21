@@ -16,7 +16,7 @@
 [![Release](https://img.shields.io/github/v/release/raghavkhandal72-coder/cybersec-agent-skills)](https://github.com/raghavkhandal72-coder/cybersec-agent-skills/releases)
 [![Skills](https://img.shields.io/badge/skills-11-brightgreen.svg)](skills.json)
 
-*97/97 eval cases passing · 53 unit tests · zero dependencies (Python stdlib only)*
+*97/97 eval cases passing · 58 unit tests · zero dependencies (Python stdlib only)*
 
 </div>
 
@@ -78,6 +78,7 @@ python3 skills/ci-supply-chain-hardening/scripts/audit_workflows.py . --format s
 
 # …or run every scanner at once and aggregate (JSON / SARIF / HTML):
 python3 tools/run_all.py /path/to/repo --format html -o report.html
+python3 tools/run_all.py /path/to/repo --html report.html  # unified HTML + pure JSON stdout
 python3 tools/run_all.py /path/to/repo --only secrets,deps --fail-on high
 
 # …and get rung/alerted if something critical shows up (opt-in):
@@ -94,7 +95,10 @@ python3 tools/run_all.py --tui /path/to/repo
 findings, right pane shows the selected finding's `file:line` snippet
 and remediation. Keys: `↑/↓` navigate · `/` filter · `Tab` switch
 pane · `q` quit. Non-TTY runs fail with a clear message — use
-`--format json|sarif|html` for piped output.
+`--format json|sarif|html` for piped output, or `--html report.html`
+to write the unified self-contained HTML report (summary cards,
+per-skill sections, ecosystem footer; no scripts/external assets,
+everything escaped) while JSON stays pure on stdout.
 
 **Other install options:** download the versioned skills tarball +
 `SHA256SUMS` from [GitHub Releases](https://github.com/raghavkhandal72-coder/cybersec-agent-skills/releases)

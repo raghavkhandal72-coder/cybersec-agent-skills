@@ -4,6 +4,7 @@
     python3 tools/run_all.py <repo>                    # JSON summary
     python3 tools/run_all.py <repo> --format sarif -o all.sarif
     python3 tools/run_all.py <repo> --format html -o report.html
+    python3 tools/run_all.py <repo> --html report.html  # + JSON stdout
     python3 tools/run_all.py <repo> --only secrets,deps --fail-on high
     python3 tools/run_all.py <repo> --bell            # ring on critical
     python3 tools/run_all.py <repo> --notify-webhook https://hooks.example/x
@@ -136,49 +137,108 @@ def to_sarif(report: dict) -> dict:
     }
 
 
+SKILL_LABELS = {
+    "crypto": "pqc-migration", "mcp": "mcp-security",
+    "ci": "ci-supply-chain-hardening", "finops": "finops-killer",
+    "memory": "memory-safety-audit", "secrets": "secret-scanner",
+    "deps": "dependency-audit", "llm-cost": "llm-cost-xray",
+    "flight": "agent-flight-recorder",
+    "injection": "prompt-injection-guard",
+}
+ECOSYSTEM = [
+    ("cybersec-agent-skills",
+     "https://github.com/raghavkhandal72-coder/cybersec-agent-skills"),
+    ("mcp-keepalive",
+     "https://github.com/raghavkhandal72-coder/mcp-keepalive"),
+    ("pqc-ast", "https://github.com/raghavkhandal72-coder/pqc-ast"),
+    ("agent-security-suite",
+     "https://github.com/raghavkhandal72-coder/agent-security-suite"),
+]
+
+
 def to_html(report: dict) -> str:
+    """Self-contained unified HTML report across every scanner run.
+
+    Inline CSS only — no scripts, no external assets — so the file is
+    safe to email/archive and can never execute scanned content: every
+    interpolated value (root, tool, rule, file, title, guidance,
+    evidence, errors) is HTML-escaped.
+    """
     esc = html.escape
     s = report["summary"]
-    rows = "\n".join(
-        f'<tr class="{esc(f["severity"])}"><td>{esc(f["severity"])}</td>'
-        f'<td>{esc(f["tool"])}</td><td>{esc(f["rule"])}</td>'
-        f'<td>{esc(f["file"])}:{f["line"]}</td><td>{esc(f["title"])}'
-        f'<br><small>{esc(f["guidance"])}</small>'
-        f'<br><code>{esc(f["evidence"])}</code></td></tr>'
-        for f in report["findings"])
+    sev = s["by_severity"]
+    cards = "".join(
+        f'<div class="card {name}" data-count="{sev.get(name, 0)}">'
+        f'<span class="num">{sev.get(name, 0)}</span>'
+        f'<span class="lbl">{name}</span></div>'
+        for name in ("critical", "high", "medium", "low", "info"))
+    cards = (f'<div class="card total" data-count="{s["total"]}">'
+             f'<span class="num">{s["total"]}</span>'
+             f'<span class="lbl">total findings</span></div>' + cards)
     errors = "".join(
-        f'<p class="err">Scanner {esc(e["tool"])} failed: '
-        f'{esc(e["error"])}</p>' for e in report["errors"])
+        f'<p class="err">Scanner {esc(str(e["tool"]))} failed: '
+        f'{esc(str(e["error"]))}</p>' for e in report["errors"])
+    # Per-skill sections, in scanner order, only for scanners that ran.
+    sections = []
+    for tool, count in s["by_tool"].items():
+        label = SKILL_LABELS.get(tool, tool)
+        rows = "\n".join(
+            f'<tr class="{esc(str(f["severity"]))}">'
+            f'<td>{esc(str(f["severity"]))}</td>'
+            f'<td>{esc(str(f["rule"]))}</td>'
+            f'<td>{esc(str(f["file"]))}:{esc(str(f["line"]))}</td>'
+            f'<td>{esc(str(f["title"]))}'
+            f'<br><small>{esc(str(f["guidance"]))}</small>'
+            f'<br><code>{esc(str(f["evidence"]))}</code></td></tr>'
+            for f in report["findings"] if f["tool"] == tool)
+        body = (f'<table><thead><tr><th>Severity</th><th>Rule</th>'
+                f'<th>Location</th><th>Finding</th></tr></thead>'
+                f'<tbody>{rows}</tbody></table>' if rows else
+                '<p class="clean">✅ No findings from this scanner.</p>')
+        sections.append(
+            f'<section data-tool="{esc(str(tool))}" data-count="{count}">'
+            f'<h2>{esc(label)} <small>({esc(str(tool))}) — '
+            f'{count} finding(s)</small></h2>{body}</section>')
+    if not sections:
+        sections.append('<p class="clean">✅ No scanners ran.</p>')
+    footer_links = " · ".join(
+        f'<a href="{esc(url)}">{esc(name)}</a>' for name, url in ECOSYSTEM)
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<title>cybersec-agent-skills report — {esc(report['root'])}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cybersec-agent-skills report — {esc(str(report['root']))}</title>
 <style>
 body{{font-family:system-ui,sans-serif;margin:2rem;background:#0d1117;color:#e6edf3}}
-table{{border-collapse:collapse;width:100%}}td,th{{border:1px solid #30363d;
-padding:.5rem;text-align:left;vertical-align:top}}
+a{{color:#58a6ff}}table{{border-collapse:collapse;width:100%}}
+td,th{{border:1px solid #30363d;padding:.5rem;text-align:left;vertical-align:top}}
+.cards{{display:flex;flex-wrap:wrap;gap:.75rem;margin:1rem 0}}
+.card{{border:1px solid #30363d;border-radius:.5rem;padding:.75rem 1.25rem;
+display:flex;flex-direction:column;align-items:center;min-width:5.5rem}}
+.card .num{{font-size:1.8rem;font-weight:800}}.card .lbl{{color:#8b949e}}
+.card.critical .num{{color:#ff7b72}}.card.high .num{{color:#f85149}}
+.card.medium .num{{color:#d29922}}.card.low .num{{color:#8b949e}}
+.card.info .num{{color:#58a6ff}}
 tr.critical td:first-child{{color:#ff7b72;font-weight:800}}
 tr.high td:first-child{{color:#f85149;font-weight:700}}
 tr.low td:first-child{{color:#8b949e}}
 tr.medium td:first-child{{color:#d29922;font-weight:700}}
 tr.info td:first-child{{color:#58a6ff}}code{{color:#a5d6ff}}
-.err{{color:#f85149}}small{{color:#8b949e}}
+.err{{color:#f85149}}.clean{{color:#3fb950}}small{{color:#8b949e}}
+footer{{margin-top:2rem;border-top:1px solid #30363d;padding-top:1rem}}
 </style></head><body>
-<h1>Security scan report</h1>
-<p>Target: <code>{esc(report['root'])}</code> · {s['total']} findings
-({s['by_severity'].get('critical', 0)} critical,
-{s['by_severity']['high']} high, {s['by_severity']['medium']} medium,
-{s['by_severity'].get('low', 0)} low, {s['by_severity']['info']} info)
-· by tool:
-{esc(', '.join(f"{k}={v}" for k, v in s['by_tool'].items()))}</p>
+<h1>🔍 Security scan report</h1>
+<p>Target: <code>{esc(str(report['root']))}</code> · scanners run:
+{esc(', '.join(str(k) for k in s['by_tool']))}</p>
+<div class="cards">{cards}</div>
 {errors}
-<table><thead><tr><th>Severity</th><th>Tool</th><th>Rule</th>
-<th>Location</th><th>Finding</th></tr></thead>
-<tbody>{rows}</tbody></table>
+{''.join(sections)}
+<footer><p>🙏 Thank you for connecting with cybersec-agent-skills!</p>
+<p>Part of the ecosystem: {footer_links}</p>
 <p><small>Lexical heuristics with file:line evidence — review leads,
-not proof. Generated by cybersec-agent-skills tools/run_all.py.</small></p>
+not proof of security or insecurity. Generated by
+cybersec-agent-skills tools/run_all.py.</small></p></footer>
 </body></html>
 """
-
 
 def alert_findings(report: dict, threshold: str) -> list[dict]:
     rank = SEVERITY_RANK[threshold]
@@ -261,6 +321,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--format", choices=["json", "sarif", "html"],
                         default="json")
     parser.add_argument("--output", "-o")
+    parser.add_argument("--html", metavar="FILE",
+                        help="also write the unified self-contained "
+                             "HTML report to FILE (combinable with "
+                             "--only/--bell/--notify-webhook; JSON "
+                             "stdout stays machine-pure)")
     parser.add_argument("--only",
                         help="comma-separated scanner names: "
                              + ",".join(SCANNERS))
@@ -311,6 +376,11 @@ def main(argv: list[str] | None = None) -> int:
         Path(args.output).write_text(text + "\n", encoding="utf-8")
     else:
         print(text)
+    if args.html:
+        html_path = Path(args.html)
+        if html_path.parent != Path("."):
+            html_path.parent.mkdir(parents=True, exist_ok=True)
+        html_path.write_text(to_html(report) + "\n", encoding="utf-8")
     hits = alert_findings(report, args.notify_on)
     if hits and args.bell:
         sys.stderr.write("\a")  # terminal bell — the "ring"

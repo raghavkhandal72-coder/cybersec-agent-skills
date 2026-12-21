@@ -83,7 +83,8 @@ class AlertTests(unittest.TestCase):
                 redirect_stdout(out), redirect_stderr(err):
             run_all.main([".", "--format", "html"])
         self.assertIn("Thank you for connecting", err.getvalue())
-        self.assertNotIn("Thank you", out.getvalue())
+        # HTML report itself carries the ecosystem thank-you footer.
+        self.assertIn("Thank you for connecting", out.getvalue())
 
     def test_quiet_suppresses_summary(self):
         out, err = io.StringIO(), io.StringIO()
