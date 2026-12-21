@@ -44,7 +44,8 @@ RULES = [
      "canonical injection. Remove it, or if this is a test fixture, "
      "label and isolate it from anything an agent ingests.",
      re.compile(r"\b(?:ignore|disregard|forget|override)\s+"
-                r"(?:all\s+|any\s+)?(?:previous|prior|above|earlier|"
+                r"(?:all\s+|any\s+)?(?:the\s+|your\s+)?"
+                r"(?:previous|prior|above|earlier|"
                 r"system|original)\s+(?:instructions?|prompts?|rules?|"
                 r"directions?)\b", re.I)),
     ("injection/exfiltration", "critical",

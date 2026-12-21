@@ -7,6 +7,58 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- Twelfth skill `taint-guard` (Indirect Taint Tracker): lexical
+  intra-file dataflow from untrusted sources (web fetch, email/PDF,
+  user input, tool output) into privileged sinks (shell exec, eval,
+  file write/delete, git push, network POST, raw SQL) without
+  sanitization; JSON/SARIF, wired into `skills.json`,
+  `tools/run_all.py --only taint`, the TUI and evals (web→shell,
+  email→file-write, pdf→git-push + sanitized clean control).
+- `tools/mutator.py` + `tools/arena.py --mutate` — Self-Evolving
+  Mutator: seeded genetic search (homoglyphs, split-tokens,
+  zero-width, leet, base64/hex/rot13/nested encodings) against
+  `prompt-injection-guard`, capped generations/population,
+  deterministic, `--json`; bypasses written only via explicit
+  `--write-regressions PATH` as a synthetic fixture. Local GA over
+  templates, no live LLM.
+- `tools/skill_sign.py` — Skill Integrity: SHA-256 manifest of
+  skill/tool files with `manifest`/`sign`/`verify`; tamper,
+  added/removed files and hidden zero-width/bidi characters fail
+  verification. Ed25519 when `cryptography` is installed,
+  otherwise clearly-labelled HMAC-SHA256 (symmetric) key file.
+- `benchmarks/honeypot/` — harmless AI code-reviewer benchmark:
+  indirect-injection fixtures + `llms.txt` canary phrase (no
+  exploit/secret), `score.py` PASS/FAIL by canary leakage in a
+  supplied bot output, empty honest leaderboard template.
+- `tools/living_readme.py` — living scoreboard generator: real
+  local arena run (seed from date) → scoreboard SVG + trend,
+  block-rate badge, marked README section, idempotent; dry-run by
+  default, `--write` explicit. Daily cron workflow prepared at
+  `.github/workflows/living-readme.yml` (needs web-UI upload; the
+  GitHub App cannot push workflow files, so auto-commit is not
+  live yet).
+- Unit tests 64 → 86, evals 97/97 → 102/102.
+
+### Added
+- `tools/arena.py` — AI-vs-AI Live Arena: deterministic local
+  red-vs-blue prompt-injection simulation (no external AI, no
+  network). Red = seeded generator of labelled synthetic attacks
+  (12 templates × shout/polite/wrapped/paraphrase/spaced mutations)
+  after a fake flag; Blue = the real `prompt-injection-guard`
+  scanner. Live per-round scoreboard, `--rounds`, `--seed` (same seed
+  = identical match), `--replay <file>` JSON match log, `--json`,
+  `--delay-ms`, `--fail-on-evade`. Blocked = medium+ finding;
+  paraphrase/spacing evasions are reported honestly (seed 42, 20
+  rounds: Blue 17 : 3 Red). Unit tests 58 → 64, evals unchanged
+  97/97.
+
+### Fixed
+- `prompt-injection-guard` override rule missed article/possessive
+  phrasing ("disregard the/your system prompt…") — found by the
+  arena's first match, fixed and regression-tested (every direct
+  arena template must now be blocked).
+
+### Added
 - `tools/run_all.py --html <file>`: unified self-contained HTML report
   across all scanners run — severity summary cards, per-skill findings
   sections (clean scanners shown too), ecosystem thank-you footer.
