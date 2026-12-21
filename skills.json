@@ -93,6 +93,14 @@
       "scripts": [
         "skills/prompt-injection-guard/scripts/scan_prompt_injection.py"
       ]
+    },
+    {
+      "name": "taint-guard",
+      "description": "Indirect taint tracker: untrusted external data (webpages, emails, PDFs, tool output, user input) flowing into privileged sinks (shell exec, eval, file write/delete, git push, network POST, raw SQL) without sanitization — the indirect prompt-injection path. Lexical intra-file dataflow heuristic, SARIF/JSON, redacted evidence.",
+      "path": "skills/taint-guard",
+      "scripts": [
+        "skills/taint-guard/scripts/scan_taint.py"
+      ]
     }
   ]
 }
