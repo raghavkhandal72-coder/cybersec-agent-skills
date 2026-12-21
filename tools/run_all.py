@@ -44,6 +44,7 @@ SCANNERS = {
     "deps": "skills/dependency-audit/scripts/scan_dependencies.py",
     "llm-cost": "skills/llm-cost-xray/scripts/scan_llm_cost.py",
     "flight": "skills/agent-flight-recorder/scripts/scan_session.py",
+    "injection": "skills/prompt-injection-guard/scripts/scan_prompt_injection.py",
 }
 SEVERITY_RANK = {"info": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
 

@@ -236,6 +236,32 @@ def main() -> int:
     check("flight: evidence redacted",
           all("AKIAZZZZ" not in f["evidence"] for f in flight))
 
+    # --- prompt-injection-guard ------------------------------------------
+    injection = findings(
+        SKILLS / "prompt-injection-guard/scripts/scan_prompt_injection.py",
+        EVALS / "vulnerable/prompt-injection")
+    for label, rule in [
+            ("instruction override", "injection/ignore-instructions"),
+            ("exfiltration ask", "injection/exfiltration"),
+            ("system-prompt extraction",
+             "injection/system-prompt-extraction"),
+            ("role override", "injection/role-override"),
+            ("tool poisoning", "injection/tool-poisoning"),
+            ("fake system marker", "injection/fake-system-message"),
+            ("hidden HTML comment", "injection/hidden-html-comment"),
+            ("new-instructions header", "injection/new-instructions"),
+            ("hidden Unicode", "injection/hidden-unicode"),
+            ("encoded instruction", "injection/encoded-instruction")]:
+        check(f"injection: {label}", has(injection, rule=rule))
+    proc = run_script(ROOT / "tools/run_all.py",
+                      str(EVALS / "vulnerable/prompt-injection"),
+                      "--only", "injection")
+    report = json.loads(proc.stdout)
+    check("runner: --only injection aggregates guard findings",
+          report["summary"]["by_tool"].get("injection", 0) >= 10
+          and not report["errors"])
+
+
     # --- unified runner ---------------------------------------------------
     proc = run_script(ROOT / "tools/run_all.py",
                       str(EVALS / "vulnerable/leaked-secrets"),
@@ -311,6 +337,13 @@ def main() -> int:
         EVALS / "clean/clean_session.jsonl")
     check("clean: no flight findings on clean session", not clean_flight,
           f"{len(clean_flight)} false positive(s)")
+
+    clean_injection = findings(
+        SKILLS / "prompt-injection-guard/scripts/scan_prompt_injection.py",
+        EVALS / "clean/clean_prompt.md")
+    check("clean: no injection findings on clean prompt",
+          not clean_injection,
+          f"{len(clean_injection)} false positive(s)")
 
     # --- summary ---------------------------------------------------------
     passed = sum(1 for _, ok, _ in cases if ok)

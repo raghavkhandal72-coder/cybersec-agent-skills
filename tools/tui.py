@@ -4,7 +4,7 @@
 Stdlib only (`curses`), zero new dependencies. Launched via
 ``python3 tools/run_all.py --tui [PATH]``.
 
-Layout: dark split pane — left pane lists the ten skills and the
+Layout: dark split pane — left pane lists the eleven skills and the
 findings (severity coloured), right pane shows the selected finding's
 details, ``file:line`` snippet and remediation guidance, and a bottom
 shortcut bar (``↑/↓ navigate · / filter · Tab switch pane · q quit``).
@@ -21,7 +21,7 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-# All ten skills; bug-bounty ships scoring/report tooling, no scanner.
+# All eleven skills; bug-bounty ships scoring/report tooling, no scanner.
 SKILLS = [
     ("crypto", "pqc-migration"),
     ("mcp", "mcp-security"),
@@ -32,6 +32,7 @@ SKILLS = [
     ("deps", "dependency-audit"),
     ("llm-cost", "llm-cost-xray"),
     ("flight", "agent-flight-recorder"),
+    ("injection", "prompt-injection-guard"),
     ("bug-bounty", "bug-bounty (no scanner)"),
 ]
 

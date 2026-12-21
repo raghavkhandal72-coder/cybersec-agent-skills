@@ -7,6 +7,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- Eleventh skill `prompt-injection-guard`: stdlib scanner for prompts,
+  tool descriptions, MCP configs and ingested docs — instruction
+  override, exfiltration asks, system-prompt extraction, role hijack,
+  tool poisoning, fake system markers, hidden HTML comments, hidden
+  Unicode (evidence escaped), base64-encoded instructions. JSON/SARIF
+  2.1.0, secret-shaped evidence redacted. Wired into
+  `tools/run_all.py` (`--only injection`), the TUI skill list, and
+  `skills.json`; labelled synthetic + clean prompt eval fixtures.
+  Evals 85 → 97, unit tests 47 → 53, 0 clean false positives.
+  Pattern-based, not ML — paraphrased/translated injections evade it.
+
+### Added
 - `tools/run_all.py` opt-in alerts: `--bell` rings the terminal bell and
   `--notify-webhook https://…` POSTs a counts-only JSON alert (never
   evidence) when findings are at/above `--notify-on` (default

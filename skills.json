@@ -85,6 +85,14 @@
       "scripts": [
         "skills/agent-flight-recorder/scripts/scan_session.py"
       ]
+    },
+    {
+      "name": "prompt-injection-guard",
+      "description": "Scan agent prompts, tool descriptions, MCP configs and ingested docs for prompt-injection patterns: instruction override, exfiltration asks, system-prompt extraction, role hijack, tool poisoning, fake system markers, hidden HTML comments, hidden Unicode and base64-encoded instructions. SARIF/JSON, redacted evidence. Pattern-based, not ML.",
+      "path": "skills/prompt-injection-guard",
+      "scripts": [
+        "skills/prompt-injection-guard/scripts/scan_prompt_injection.py"
+      ]
     }
   ]
 }
