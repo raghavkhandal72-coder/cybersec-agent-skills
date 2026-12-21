@@ -7,6 +7,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- `tools/run_all.py` opt-in alerts: `--bell` rings the terminal bell and
+  `--notify-webhook https://…` POSTs a counts-only JSON alert (never
+  evidence) when findings are at/above `--notify-on` (default
+  `critical`). Friendly completion/thank-you summary on stderr for
+  non-JSON runs (`--quiet` to silence; piped JSON stays pure).
+  Unit tests 38 → 47.
+
+### Fixed
+- `run_all.py` summary `by_severity` silently dropped `critical`/`low`
+  counts; `--fail-on` could not gate on `critical`. Both fixed, HTML
+  report now styles critical/low rows.
+
+### Added
 - Tenth skill `agent-flight-recorder`: stdlib auditor for AI agent
   session logs (JSONL transcripts) — destructive shell, `curl|sh`
   pipe-to-shell, secrets in tool outputs (evidence redacted), prompt

@@ -13,8 +13,10 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
 [![SARIF 2.1.0](https://img.shields.io/badge/output-SARIF%202.1.0-orange.svg)](https://sarifweb.azurewebsites.net/)
 [![CycloneDX 1.6 CBOM](https://img.shields.io/badge/output-CycloneDX%201.6%20CBOM-orange.svg)](https://cyclonedx.org/)
+[![Release](https://img.shields.io/github/v/release/raghavkhandal72-coder/cybersec-agent-skills)](https://github.com/raghavkhandal72-coder/cybersec-agent-skills/releases)
+[![Skills](https://img.shields.io/badge/skills-10-brightgreen.svg)](skills.json)
 
-*85/85 eval cases passing · 38 unit tests · zero dependencies (Python stdlib only)*
+*85/85 eval cases passing · 47 unit tests · zero dependencies (Python stdlib only)*
 
 </div>
 
@@ -77,6 +79,11 @@ python3 skills/ci-supply-chain-hardening/scripts/audit_workflows.py . --format s
 python3 tools/run_all.py /path/to/repo --format html -o report.html
 python3 tools/run_all.py /path/to/repo --only secrets,deps --fail-on high
 
+# …and get rung/alerted if something critical shows up (opt-in):
+python3 tools/run_all.py /path/to/repo --bell
+python3 tools/run_all.py /path/to/repo --notify-on high \
+  --notify-webhook https://hooks.example.com/security
+
 # …or browse findings in a Codex-style 2-pane terminal UI
 # (stdlib curses, zero new deps; needs a TTY):
 python3 tools/run_all.py --tui /path/to/repo
@@ -97,6 +104,23 @@ Tooling can discover all ten skills via [`skills.json`](skills.json).
 Then ask your agent *"run a PQC audit on this repo and generate a CBOM"* or
 *"audit this MCP server before I install it"* — the skill descriptions are
 written to trigger on exactly those requests.
+
+## 🔔 Alerts — it rings when something's wrong
+
+`tools/run_all.py` can tell you the moment a scan finds trouble, instead
+of waiting for you to read the report. Both channels are **opt-in** and
+fire only when findings are at/above `--notify-on` (default `critical`):
+
+- `--bell` rings the terminal bell.
+- `--notify-webhook https://…` POSTs a JSON alert with counts and
+  `file:line` locations — **never evidence or source lines**, so no
+  secret can leak through the alert. Plain `http://` is refused except
+  for localhost.
+
+Every non-JSON run also ends with a friendly stderr summary (counts,
+top alerts, ecosystem links); piped JSON on stdout stays machine-pure,
+and `--quiet` silences the summary. `--fail-on critical|high|…` still
+gates CI with exit code 1.
 
 ## 🤖 Zero-AI GitHub Action
 
@@ -202,7 +226,7 @@ expected detections. Latest measured run:
 | Clean controls (false positives, incl. clean Swift + clean LLM app + clean session) | 9 | 9/9 pass, 0 false positives |
 | **Total** | **85** | **85/85 pass** |
 
-Unit tests: `python3 -m unittest discover -s tests` — **38 tests, all
+Unit tests: `python3 -m unittest discover -s tests` — **47 tests, all
 passing**, in CI across Linux/macOS/Windows × Python 3.10/3.12. These
 numbers measure detection on the bundled samples only — see limitations.
 
@@ -303,14 +327,29 @@ MCP sample.
   with SARIF upload, no LLM/API keys
 - [ ] Additional skills driven by issues — tell us what audit you repeat
 
-## Part of an ecosystem
+## 🔗 Part of an ecosystem — four repos, one connected workflow
 
-| Repo | What it does |
-| --- | --- |
-| [mcp-keepalive](https://github.com/raghavkhandal72-coder/mcp-keepalive) | MCP proxy that survives server crashes: restart + session rehydration + request replay |
-| **cybersec-agent-skills** (this repo) | Security audit skills with executable scanners, SARIF + CBOM output |
-| [pqc-ast](https://github.com/raghavkhandal72-coder/pqc-ast) | Tree-sitter source scanner for quantum-vulnerable crypto in 10 languages (Rust, Python, JS/TS, Go, Java, C#, C/C++, Swift) |
-| [agent-security-suite](https://github.com/raghavkhandal72-coder/agent-security-suite) | `mcp-lock`, `pii-shield`, `env-ghost`, `slop-guard` — local guardrails for AI agents |
+This repo is the **audit** layer. The other three cover runtime,
+deep analysis, and guardrails — and they plug into each other:
+
+| Repo | Role | How it connects here |
+| --- | --- | --- |
+| [mcp-keepalive](https://github.com/raghavkhandal72-coder/mcp-keepalive) | MCP proxy that survives server crashes: restart + session rehydration + request replay | Audit a server with `mcp-security`, then keep it alive in production with keepalive |
+| **cybersec-agent-skills** (this repo) | Security audit skills with executable scanners, SARIF + CBOM output | — |
+| [pqc-ast](https://github.com/raghavkhandal72-coder/pqc-ast) | Tree-sitter AST scanner for quantum-vulnerable crypto in 11 languages (Rust, Python, JS/TS, Go, Java, C#, C/C++, Swift, Kotlin) | `pqc-migration` gives the fast lexical pass + CBOM; pqc-ast gives AST-level depth on the same findings |
+| [agent-security-suite](https://github.com/raghavkhandal72-coder/agent-security-suite) | `mcp-lock`, `pii-shield`, `env-ghost`, `slop-guard` — local guardrails for AI agents | `mcp-security`'s `mcp.lock` hashes are canonical-SHA-256 compatible with `mcp-lock`; `agent-flight-recorder` audits the sessions the suite guards |
+
+```mermaid
+flowchart LR
+    A["cybersec-agent-skills<br/>audit first"] --> B["agent-security-suite<br/>guard at runtime"]
+    A --> C["pqc-ast<br/>deep crypto analysis"]
+    B --> D["mcp-keepalive<br/>survive crashes"]
+    A -.->|"mcp.lock hashes"| B
+```
+
+**Thank you for connecting!** 🙏 If a scan rings the bell on your code,
+that's the ecosystem doing its job — start with the critical findings,
+and the linked repo above is the natural next step for each one.
 
 ## Docs & examples
 
