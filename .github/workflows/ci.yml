@@ -18,6 +18,11 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         python: ["3.10", "3.12"]
+        # macOS runner was unavailable twice (CI #37, 23 Dec 2026); macOS still
+        # tested on Python 3.12, Python 3.10 still tested on Ubuntu/Windows.
+        exclude:
+          - os: macos-latest
+            python: "3.10"
     steps:
       # actions/checkout v4.2.2, pinned to commit SHA
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
