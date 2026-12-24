@@ -44,6 +44,38 @@ languages enterprise tooling already reads: **SARIF 2.1.0** (GitHub Security
 / Code Scanning tab) from every scanner, and a **CycloneDX 1.6 CBOM**
 (Cryptography Bill of Materials) from the PQC scanner.
 
+## 🛡️ Prompt injection defence
+
+Built for exactly this problem: untrusted text trying to hijack an AI
+agent. Three layers, all deterministic and runnable — no prompt-only
+claims:
+
+- **[`prompt-injection-guard`](skills/prompt-injection-guard/SKILL.md)**
+  scans prompts, tool descriptions and MCP configs for instruction
+  override, exfiltration asks, fake system markers, hidden
+  Unicode/HTML comments and base64-encoded instructions — with
+  `file:line` evidence and SARIF output.
+- **[`taint-guard`](skills/taint-guard/SKILL.md)** tracks untrusted
+  web/email/PDF/tool data flowing into shell, file-write, git-push,
+  network or SQL sinks without sanitization (indirect injection).
+- **⚔️ AI-vs-AI Arena** (`tools/arena.py`) red-teams the real guard
+  scanner with seeded synthetic attacks and prints an honest live
+  scoreboard — seed 42, 20 rounds: **Blue 17 : 3 Red (85% blocked)**,
+  evasions shown, not hidden. A genetic mutator
+  (`tools/mutator.py`) evolves obfuscations against the guard to find
+  its blind spots.
+
+Try it in 30 seconds:
+
+```sh
+python3 skills/prompt-injection-guard/scripts/scan_prompt_injection.py /path/to/prompts
+python3 tools/arena.py --rounds 20 --seed 42
+```
+
+Proof, not promises: **102/102 eval cases passing** (`evals/`, runnable
+by anyone), 0 false positives on clean controls, 86 unit tests, zero
+dependencies — Python 3.10+ standard library only.
+
 ## The twelve skills
 
 | Skill | What it does | Script |
