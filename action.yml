@@ -125,7 +125,7 @@ runs:
     - name: Upload SARIF to GitHub Code Scanning
       if: ${{ inputs.upload-sarif == 'true' }}
       # Pin to a full commit SHA in production (tags are mutable).
-      uses: github/codeql-action/upload-sarif@v3 # pin to a full commit SHA
+      uses: github/codeql-action/upload-sarif@v4 # pin to a full commit SHA
       with:
         sarif_file: ${{ inputs.sarif-file }}
         category: cybersec-agent-skills
