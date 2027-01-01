@@ -54,7 +54,7 @@ runs:
   steps:
     - name: Set up Python
       # Pin to a full commit SHA in production (tags are mutable).
-      uses: actions/setup-python@v5 # pin to a full commit SHA
+      uses: actions/setup-python@v7 # pin to a full commit SHA
       with:
         python-version: ${{ inputs.python-version }}
 
